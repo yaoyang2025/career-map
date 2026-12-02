@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>支付结果确认 · 专业就业地图</title>
+<style>
+:root{--bg:#0f1220;--card:#1b2036;--ink:#eef1ff;--sub:#9aa3c7;--acc:#7c8cff;--ok:#59d9a4;--warm:#ffb35c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:28px 18px 50px}
+h1{font-size:20px;margin:0 0 6px}.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid #2b3254;border-radius:16px;padding:18px;margin-top:18px}
+.state{font-size:17px;font-weight:600}.ok{color:var(--ok)}.wait{color:var(--warm)}.bad{color:#ff8f8f}
+button{font-family:inherit;cursor:pointer;border:0;border-radius:12px;padding:13px 16px;font-size:15px;width:100%;margin-top:12px}
+.primary{background:var(--acc);color:#fff}.ghost{background:#2a3155;color:var(--ink)}
+.disc{color:var(--sub);font-size:12px;line-height:1.6;border-top:1px dashed #2b3254;padding-top:12px;margin-top:20px}
+code{color:var(--acc);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>支付结果确认</h1>
+  <div class="sub">本页只展示服务端核验后的订单状态，同步回跳参数不作为付款成功或发货依据。</div>
+  <div class="card">
+    <div class="state wait" id="state">正在确认支付结果…</div>
+    <div class="sub" id="detail" style="margin-top:8px"></div>
+    <a id="dl" hidden><button class="primary" type="button">下载已解锁报告</button></a>
+    <button class="ghost" type="button" id="again">重新查询订单状态</button>
+    <button class="ghost" type="button" id="home">回到首页</button>
+  </div>
+  <div class="disc">
+    付款成功以验签通过的异步通知或服务端主动查单结果为准；即使关闭本页，服务端仍会继续处理未决订单。<br>
+    下载链接绑定本次业务订单号，已退款或未付款不可下载。<br>
+    基于公开研究的暴露度评分，非岗位消失预测；进阶路径为常见成长路径示例，非晋升承诺。
+  </div>
+</div>
+<script>
+// 与 web/index.html 同一会话键（pm_out_trade_no）；不读取、不信任 URL 上的订单号参数
+const SESSION_KEY = 'pm_out_trade_no';
+const no = (function () { try { return sessionStorage.getItem(SESSION_KEY); } catch (e) { return null; } })();
+const $ = s => document.querySelector(s);
+const stateEl = $('#state'), detailEl = $('#detail'), dl = $('#dl');
+
+function paint(o) {
+  const map = {
+    CREATED: ['等待支付', 'wait'], PENDING: ['等待支付结果，服务端正在主动查单确认', 'wait'],
+    VERIFIED: ['已核验付款，正在生成报告', 'wait'],
+    DELIVERED: ['已解锁 · 报告可下载', 'ok'],
+    REFUNDED: ['已退款 · 下载权益已回收', 'bad'],
+    CANCELLED: ['订单已取消 / 未付款', 'bad'], EXPIRED: ['订单超时未确认，未发货', 'bad'],
+    AMOUNT_MISMATCH: ['金额校验不一致，未发货', 'bad']
+  };
+  const pair = map[o.status] || ['状态确认中', 'wait'];
+  stateEl.textContent = pair[0]; stateEl.className = 'state ' + pair[1];
+  detailEl.innerHTML = '订单号 <code>' + (o.outTradeNo || '') + '</code> ｜ 金额 ¥' + (o.amount || '9.9');
+  if (o.status === 'DELIVERED' && o.downloadUrl) {
+    dl.hidden = false;
+    dl.href = o.downloadUrl;
+  } else { dl.hidden = true; dl.removeAttribute('href'); }
+}
+
+// 主动查单兜底：异步通知没配 / 没到时，让服务端调 alipay.trade.query 核验（服务端有 3 秒限流）
+async function reconcile() {
+  try {
+    await fetch('/api/order/reconcile', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ outTradeNo: no })
+    });
+  } catch (e) { /* 查单失败不改变页面结论，交给下一次轮询 */ }
+}
+
+let polls = 0, reconciles = 0;
+async function check() {
+  if (!no) {
+    stateEl.textContent = '没有待确认的订单'; stateEl.className = 'state wait';
+    detailEl.textContent = '请回到首页重新发起查询；URL 中的订单号不被信任。';
+    return;
+  }
+  polls += 1;
+  // 轮询 2 次仍未决就主动查一次，之后每 8 次再查；最多 4 次，避免无限打网关
+  if (polls >= 2 && reconciles < 4 && (polls === 2 || polls % 8 === 0)) {
+    reconciles += 1;
+    await reconcile();
+  }
+  try {
+    const r = await fetch('/api/order/status?outTradeNo=' + encodeURIComponent(no), { cache: 'no-store' });
+    if (r.status === 404) {
+      stateEl.textContent = '未找到本会话订单'; stateEl.className = 'state wait';
+      detailEl.textContent = '订单可能已过期；发货只认服务端核验结果。';
+      return;
+    }
+    const o = await r.json(); paint(o);
+    if (['EXPIRED', 'AMOUNT_MISMATCH'].includes(o.status)) {
+      detailEl.innerHTML += '<br>如果刚刚已经付款，请点「重新查询订单状态」，服务端会再向支付宝核验一次。';
+      return;
+    }
+    if (['PENDING', 'CREATED', 'VERIFIED'].includes(o.status) && polls < 60) setTimeout(check, 2500);
+  } catch (e) { if (polls < 60) setTimeout(check, 3000); }
+}
+$('#again').onclick = async function () { polls = 0; reconciles = 0; stateEl.textContent = '正在向支付宝主动核验…'; stateEl.className = 'state wait'; await reconcile(); check(); };
+$('#home').onclick = () => location.href = '/web/';
+check();
+</script>
+</body>
+</html>

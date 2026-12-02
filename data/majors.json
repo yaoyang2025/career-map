@@ -1,0 +1,19 @@
+{
+  "source": "教育部《普通高等学校本科专业目录》+ 高职专科专业目录 + 人工离线归纳别名词表",
+  "year": 2025,
+  "口径": "专业名称归一，不等于岗位种类数",
+  "note": "to_occupations[].node 直接绑定 career_graph.json 的 nodes[].id（按 id 直连，禁止中文名包含匹配）；name 仅为展示标签。同一专业 3 个 node 必须互不相同、且归属 default_chain（或标记 shared）。default_chain 由 id 直接取链。专业别名不得抢占职业入口（如『会计』『平面设计』归职业入口）。",
+  "chain_consistency_rule": "专业的 default_chain 与其 3 个对口岗位节点必须同链；电气自动化技术已由 ch_cnc 改挂 ch_iot，三岗位全对齐 iot 侧节点，消除跨链借用。",
+  "entries": [
+    {"id": "m_iot", "name": "物联网工程", "aliases": ["物联网", "IoT工程", "物联网应用技术"], "to_occupations": [{"name": "物联网嵌入式开发", "node": "n_iot_dev"}, {"name": "边缘计算运维", "node": "n_bianyuan"}, {"name": "工业物联网实施", "node": "n_ind_iot"}], "default_chain": "ch_iot"},
+    {"id": "m_cnc", "name": "数控技术", "aliases": ["数控", "数控加工技术", "CNC技术"], "to_occupations": [{"name": "数控操作工", "node": "n_caocJi"}, {"name": "数控编程员", "node": "n_biancheng"}, {"name": "设备维护", "node": "sim_ch_cnc_2"}], "default_chain": "ch_cnc"},
+    {"id": "m_acc", "name": "会计学", "aliases": ["会计专业", "会计学专业", "财会专业"], "to_occupations": [{"name": "出纳", "node": "sim_ch_fin_0"}, {"name": "财务分析", "node": "n_caiwu"}, {"name": "管理会计", "node": "n_fpa"}], "default_chain": "ch_fin"},
+    {"id": "m_visual", "name": "视觉传达设计", "aliases": ["视传", "视觉设计专业", "平面设计专业"], "to_occupations": [{"name": "平面设计", "node": "n_sheji"}, {"name": "交互 / UI", "node": "n_ui"}, {"name": "品牌视觉", "node": "sim_ch_des_1"}], "default_chain": "ch_des"},
+    {"id": "m_mech", "name": "机械设计制造及其自动化", "aliases": ["机制", "机械设计", "机械制造"], "to_occupations": [{"name": "工艺工程师", "node": "n_gongyi"}, {"name": "产线调试", "node": "n_chanxian_tiaoshi"}, {"name": "工装夹具设计", "node": "n_gongzhuang"}], "default_chain": "ch_cnc"},
+    {"id": "m_cs", "name": "计算机应用技术", "aliases": ["计算机", "计算机应用", "软件技术"], "to_occupations": [{"name": "工业软件应用", "node": "n_zhineng_iot"}, {"name": "MES 实施", "node": "sim_ch_iot_3"}, {"name": "CAM 软件支持", "node": "n_cam_support"}], "default_chain": "ch_iot"},
+    {"id": "m_mkt", "name": "市场营销", "aliases": ["营销", "市场专业"], "to_occupations": [{"name": "用户运营", "node": "n_yunying"}, {"name": "客户成功", "node": "n_cs"}, {"name": "服务设计", "node": "n_service_design"}], "default_chain": "ch_svc"},
+    {"id": "m_ecom", "name": "电子商务", "aliases": ["电商", "电商专业"], "to_occupations": [{"name": "用户运营", "node": "n_yunying"}, {"name": "客服", "node": "n_kefu"}, {"name": "体验管理", "node": "n_aitrain"}], "default_chain": "ch_svc"},
+    {"id": "m_auto", "name": "电气自动化技术", "aliases": ["电气自动化", "自动化技术"], "to_occupations": [{"name": "电气调试员", "node": "sim_ch_iot_2"}, {"name": "边缘计算运维", "node": "n_bianyuan"}, {"name": "工业物联网实施", "node": "n_ind_iot"}], "default_chain": "ch_iot"},
+    {"id": "m_ind", "name": "工业互联网工程", "aliases": ["工业互联网", "工业工程"], "to_occupations": [{"name": "智能制造", "node": "n_zhineng_iot"}, {"name": "产线数字化", "node": "n_chanxian_digital"}, {"name": "生产管理", "node": "n_shengchan_guanli"}], "default_chain": "ch_iot"}
+  ]
+}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>支付结果核验 · 专业就业地图</title>
+<style>
+body{margin:0;background:#0f1220;color:#eef1ff;font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.w{max-width:520px;margin:0 auto;padding:32px 18px 48px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:#9aa3c7;font-size:13px}
+.box{background:#1b2036;border:1px solid #2b3254;border-radius:14px;padding:16px;margin-top:18px}
+.state{font-size:16px;font-weight:600;color:#ffb35c}
+.ok{color:#59d9a4}.dim{color:#9aa3c7;font-size:12px;line-height:1.6;margin-top:14px;border-top:1px dashed #2b3254;padding-top:10px}
+a{color:#7c8cff}
+button{font-family:inherit;border:0;border-radius:12px;background:#7c8cff;color:#fff;padding:12px 16px;font-size:15px;width:100%;margin-top:14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>支付结果核验</h1>
+  <div class="sub">这是同步回跳页面，只表示支付流程已结束，<b>不作为付款成功或发货依据</b>。</div>
+  <div class="box">
+    <div class="state" id="state">正在等待服务端核验…</div>
+    <div class="dim" id="detail">付款结果以服务端验签通过的异步通知或 alipay.trade.query 主动查单为准；即使关闭页面，服务端仍会继续处理未决订单。</div>
+  </div>
+  <button id="back">返回专业就业地图</button>
+  <div class="dim">
+    基于公开研究的暴露度评分，非岗位消失预测。<br>
+    常见成长路径示例，非晋升承诺；实际路径受地区产业与企业影响。<br>
+    静态预置数据，标注年份与统计口径；非实时在招数据。
+  </div>
+</div>
+<script>
+// 安全约束：不读取、不信任 URL 上的 out_trade_no / trade_status / sign 等回跳参数。
+// 仅使用本会话内由商户页面自行保存的业务订单号，向服务端查询状态。
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var outTradeNo = null;
+  try { outTradeNo = sessionStorage.getItem("pm_out_trade_no"); } catch (e) {}
+  var stateEl = $("#state");
+
+  function neutral() {
+    stateEl.className = "state";
+    stateEl.textContent = "未找到本会话的订单，页面保持中性状态";
+  }
+  var reconciles = 0;
+  // 异步通知未配置/未送达时的兜底：让服务端主动调 alipay.trade.query 核验（服务端有 3 秒限流）
+  function reconcile(next) {
+    if (reconciles >= 4) { next(); return; }
+    reconciles += 1;
+    fetch("/api/order/reconcile", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ outTradeNo: outTradeNo })
+    }).then(function () { next(); }).catch(function () { next(); });
+  }
+  function retrySearch() {
+    var b = document.getElementById("recheck");
+    if (b) { b.remove(); }
+    reconciles = 0;
+    stateEl.className = "state";
+    stateEl.textContent = "正在向支付宝主动核验…";
+    reconcile(function () { poll(0); });
+  }
+  function showRecheck(text) {
+    stateEl.className = "state";
+    stateEl.textContent = text;
+    if (!document.getElementById("recheck")) {
+      var b = document.createElement("button");
+      b.id = "recheck";
+      b.textContent = "重新查单核验";
+      b.onclick = retrySearch;
+      document.getElementById("detail").parentNode.appendChild(b);
+    }
+  }
+  function poll(n) {
+    n = n || 0;
+    if (!outTradeNo) { neutral(); return; }
+    if (n > 40) {
+      showRecheck("核验仍在进行，可点下方按钮再查一次");
+      return;
+    }
+    // 第 2 次轮询仍未决就先主动查一次，之后每 10 次再查一次（最多 4 次）
+    if (n === 2 || (n > 2 && n % 10 === 0 && reconciles < 4)) {
+      if (reconciles < 4) {
+        reconcile(function () { poll(n + 1); });
+        return;
+      }
+    }
+    fetch("/api/order/status?outTradeNo=" + encodeURIComponent(outTradeNo))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (s) {
+        if (!s) { setTimeout(function () { poll(n + 1); }, 1500); return; }
+        if (s.status === "DELIVERED" && s.downloadUrl) {
+          stateEl.className = "state ok";
+          stateEl.textContent = "✅ 已解锁";
+          $("#detail").innerHTML = '报告已生成，<a href="' + s.downloadUrl + '">下载就业地图报告</a>。'
+            + ' <a href="/result" style="margin-left:8px">查看订单详情</a>';
+          return;
+        }
+        if (s.status === "REFUNDED") {
+          stateEl.className = "state"; stateEl.textContent = "已退款，下载权益已回收"; return;
+        }
+        if (s.status === "EXPIRED" || s.status === "AMOUNT_MISMATCH") {
+          showRecheck("订单未完成（" + s.status + "），未发货；若刚付款可再查一次"); return;
+        }
+        if (s.status === "CANCELLED") {
+          stateEl.className = "state"; stateEl.textContent = "订单已取消，未发货"; return;
+        }
+        setTimeout(function () { poll(n + 1); }, 1500);
+      })
+      .catch(function () { setTimeout(function () { poll(n + 1); }, 1500); });
+  }
+  $("#back").onclick = function () { location.href = "/"; };
+  poll();
+})();
+</script>
+</body>
+</html>

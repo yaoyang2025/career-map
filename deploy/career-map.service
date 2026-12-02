@@ -1,0 +1,48 @@
+# 专业就业地图 · systemd 单元（不装 Docker 时用这个）
+# 安装：
+#   sudo cp deploy/career-map.service /etc/systemd/system/career-map.service
+#   sudo mkdir -p /opt/career-map && sudo rsync -a --exclude node_modules ./ /opt/career-map/
+#   cd /opt/career-map && sudo npm ci --omit=dev
+#   sudo useradd --system --home /opt/career-map career-map
+#   sudo chown -R career-map:career-map /opt/career-map
+#   sudo systemctl daemon-reload && sudo systemctl enable --now career-map
+# 日志：journalctl -u career-map -f
+
+[Unit]
+Description=Career Map (PAYATHON 2026) - Alipay web payment + report delivery
+Documentation=file:/opt/career-map/docs/部署上线手册.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=career-map
+Group=career-map
+WorkingDirectory=/opt/career-map
+
+# 凭据只放这里：0600，属主 career-map；server.js 不读 .env，靠 EnvironmentFile 注入
+EnvironmentFile=/opt/career-map/.env
+Environment=NODE_ENV=production
+Environment=PORT=8080
+
+ExecStartPre=/usr/bin/node /opt/career-map/scripts/preflight.js
+ExecStart=/usr/bin/node /opt/career-map/server/server.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+# 最小权限：只允许写 runtime/ 与 reports/
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/career-map/runtime /opt/career-map/reports
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=career-map
+
+[Install]
+WantedBy=multi-user.target

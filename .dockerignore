@@ -1,0 +1,14 @@
+node_modules
+runtime
+reports
+.env
+.env.*
+!.env.example
+.alipay-sandbox.json
+.alipay-sandbox.*
+.tmp-mock
+docs/evidence
+*.zip
+*.log
+.git
+.DS_Store

@@ -1,0 +1,16 @@
+{
+  "name": "career-map-payathon-2026",
+  "version": "2.7.0",
+  "private": true,
+  "description": "专业就业地图 · PAYATHON 2026 Vibe Pay 主赛道 · AI 网页应用收款",
+  "scripts": {
+    "start": "node server/server.js",
+    "selftest": "node server/selftest.js",
+    "preflight": "node scripts/preflight.js",
+    "build:graph": "python3 data/build_graph.py"
+  },
+  "dependencies": {
+    "alipay-sdk": "^3.0.0"
+  },
+  "engines": { "node": ">=18" }
+}

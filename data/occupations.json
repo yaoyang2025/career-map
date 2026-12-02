@@ -1,0 +1,30 @@
+{
+  "source": "《中华人民共和国职业分类大典（2022年版）》+ O*NET OnLine Related Occupations + 人工离线归纳别名词表",
+  "year": 2022,
+  "口径": "职业/岗位名称归一；相近关系为离线归纳，非实时在招数据",
+  "note": "chain 指向 career_graph.json 的 chains.id；node 指向 career_graph.json 的 nodes.id。前端与服务端共用本表，不另建副本。",
+  "entries": [
+    {"id": "o_caocJi", "name": "操机", "aliases": ["CNC操作工", "数控操作工", "操机工", "机床操作"], "node": "n_caocJi", "chain": "ch_cnc"},
+    {"id": "o_cnc", "name": "CNC 操作", "aliases": ["CNC", "加工中心操作", "cnc操作"], "node": "sim_ch_cnc_0", "chain": "ch_cnc"},
+    {"id": "o_jigong", "name": "机加工", "aliases": ["机械加工", "普工机加", "车工铣工"], "node": "sim_ch_cnc_1", "chain": "ch_cnc"},
+    {"id": "o_shebei", "name": "设备维护", "aliases": ["设备维修", "机修", "保全"], "node": "sim_ch_cnc_2", "chain": "ch_cnc"},
+    {"id": "o_zhijian", "name": "质检", "aliases": ["质量检验", "QC", "品检"], "node": "sim_ch_cnc_3", "chain": "ch_cnc"},
+    {"id": "o_biancheng", "name": "数控编程员", "aliases": ["CNC编程", "手工编程", "CAM编程"], "node": "n_biancheng", "chain": "ch_cnc"},
+    {"id": "o_gongyi", "name": "工艺工程师", "aliases": ["工艺", "产线调试", "工艺技术员"], "node": "n_gongyi", "chain": "ch_cnc"},
+    {"id": "o_zhineng", "name": "智能制造", "aliases": ["工业软件应用", "产线数字化", "生产管理"], "node": "n_zhineng", "chain": "ch_cnc"},
+    {"id": "o_kuaiji", "name": "会计", "aliases": ["出纳", "财会", "记账", "会计人员"], "node": "n_kuaiji", "chain": "ch_fin"},
+    {"id": "o_caiwu", "name": "财务分析", "aliases": ["财务分析师", "FP&A", "管理会计"], "node": "n_caiwu", "chain": "ch_fin"},
+    {"id": "o_kefu", "name": "客服", "aliases": ["客户服务", "呼叫中心", "售后客服", "在线客服"], "node": "n_kefu", "chain": "ch_svc"},
+    {"id": "o_yunying", "name": "用户运营", "aliases": ["用户增长", "运营", "客户成功", "服务设计"], "node": "n_yunying", "chain": "ch_svc"},
+    {"id": "o_sheji", "name": "平面设计", "aliases": ["美工", "视觉设计", "品牌设计", "排版"], "node": "n_sheji", "chain": "ch_des"},
+    {"id": "o_ui", "name": "交互 / UI", "aliases": ["UI设计", "交互设计", "产品设计", "UX"], "node": "n_ui", "chain": "ch_des"},
+    {"id": "o_wulianwang", "name": "物联网嵌入式开发", "aliases": ["嵌入式", "IoT开发", "边缘计算运维"], "node": "n_iot_dev", "chain": "ch_iot"},
+    {"id": "o_indiot", "name": "工业物联网实施", "aliases": ["工业物联网", "设备联网", "MES 对接"], "node": "n_ind_iot", "chain": "ch_iot"},
+    {"id": "o_bianyuan", "name": "边缘计算运维", "aliases": ["边缘网关", "边缘运维"], "node": "n_bianyuan", "chain": "ch_iot"},
+    {"id": "o_mes", "name": "MES 实施", "aliases": ["MES", "制造执行系统", "产线信息化"], "node": "n_ind_iot", "chain": "ch_iot"},
+    {"id": "o_plc", "name": "电气调试员", "aliases": ["PLC", "电气调试", "自动化运维"], "node": "n_bianyuan", "chain": "ch_iot"},
+    {"id": "o_fpa", "name": "FP&A / 管理会计", "aliases": ["管理会计", "预算分析"], "node": "n_fpa", "chain": "ch_fin"},
+    {"id": "o_cs", "name": "客户成功 / 服务设计", "aliases": ["客户成功", "服务设计"], "node": "n_cs", "chain": "ch_svc"},
+    {"id": "o_pd", "name": "产品设计", "aliases": ["产品设计师", "UX设计"], "node": "n_pd", "chain": "ch_des"}
+  ]
+}

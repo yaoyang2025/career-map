@@ -1,0 +1,38 @@
+{
+  "note": "全部为静态预置数据集，随应用发布；无招聘平台爬虫、无实时抓取、不采集个人信息。天眼查企业高级搜索 API 仅为可选增强，12/4 前未接通即整体降级为统计局静态数据，不阻塞上线。",
+  "渲染规则": "前端与报告统一调用 server/graph.js 的 renderRegionBlock / renderAiExposure / renderCode / renderRiskLine；任一数据未核验即降级，禁止把占位值、待补录编码、未纳入统计口径的评分当真实结论展示。AI 暴露度优先按 ai_exposure.csv 的 node_id 精确绑定，ai_exposure 为空的待补录行不生效。",
+  "sources": [
+    {"id": "s1", "name": "《中华人民共和国职业分类大典（2022年版）》", "year": 2022, "口径": "职业/岗位分类与编码；用于『岗位种类数』口径，不等于存续企业数或在招职位数", "status": "编码待补录", "补录方法": "按大典 2022 细类码逐节点填入 career_graph.json 的 nodes.code，未填节点统一显示『编码待补录』", "used_in": ["occupations.json", "career_graph.json", "region_enterprises.csv#岗位种类数_口径B"]},
+    {"id": "s2", "name": "O*NET OnLine — Related Occupations / Career Clusters / Job Zones", "year": 2025, "口径": "职业任务相似度与职业带；similar_to 相近理由离线归纳，非实时在招数据", "status": "已用于相近关系与定性趋势", "used_in": ["career_graph.json#similar_to", "career_graph.json#ai_trend_source", "ai_exposure.csv"]},
+    {"id": "s3", "name": "国家统计局 分地区分行业法人单位数", "year": 2024, "口径": "存续企业数（口径A），省/直辖市粒度；标注年份与统计口径", "status": "待补录", "补录方法": "12/4 前由人类从《中国统计年鉴》分地区分行业法人单位数表或第五次全国经济普查公报补录到 region_enterprises.csv 的『存续企业数_口径A』，并把『数据状态』改为『已核验』；补录前整板块降级", "used_in": ["region_enterprises.csv#存续企业数_口径A"]},
+    {"id": "s4", "name": "智联《AI 如何重构就业》分职业 AI 暴露指数", "year": 2025, "口径": "任务级暴露度评分，非岗位消失预测", "status": "仅 ai_exposure.csv 9 行有数值；iot 链 4 行待补录", "used_in": ["ai_exposure.csv", "career_graph.json#ai_exposure"]},
+    {"id": "s5", "name": "WEF《2025 未来就业报告》", "year": 2025, "口径": "任务替代与技能展望；用于进阶方向与暴露度变化方向的定性判断，非晋升承诺", "status": "已用于定性趋势（含 iot 链 ai_trend_source）", "used_in": ["ai_exposure.csv", "career_graph.json#advances_to"]},
+    {"id": "s6", "name": "Frey & Osborne — 702 职业计算机化概率", "year": 2017, "口径": "职业级自动化概率研究，历史基线；与 2025 研究分开标注，不混算", "status": "已用于数值映射", "used_in": ["ai_exposure.csv"]},
+    {"id": "s7", "name": "人工离线归纳进阶边表 + 专业别名词表 + 叶子职业侧桥接表", "year": 2025, "口径": "常见成长路径示例，非晋升承诺；未覆盖职业走通用建议兜底", "status": "已用于链、叶子桥接与兜底", "used_in": ["career_graph.json#advances_to", "career_graph.json#leaf_bridge", "majors.json"]},
+    {"id": "s8", "name": "教育部本科/高职专业目录", "year": 2025, "口径": "专业名称归一，不等于岗位种类数", "status": "已用于词表", "used_in": ["majors.json"]},
+    {"id": "s9", "name": "天眼查企业高级搜索 API（可选增强）", "year": null, "口径": "仅可选；未接通则降级，不参与上线阻塞项", "status": "未接通", "used_in": []},
+    {"id": "s10", "name": "iot 链 4 个职业的 AI 暴露度数值（待补录）", "year": 2025, "口径": "任务级暴露度评分，非岗位消失预测；必须带真实研究来源与年份", "status": "待补录", "补录方法": "在 ai_exposure.csv 的 4 行 node_id=n_iot_dev / n_bianyuan / n_ind_iot / n_zhineng_iot 填入真实公开研究数值 + source + year，并把『数值性质』改为『公开研究任务级暴露度映射』，重跑 python3 data/build_graph.py；严禁自算填充。补录前这 4 个节点保持 ai_exposure=null + 定性趋势", "used_in": ["ai_exposure.csv", "career_graph.json#ai_exposure"]}
+  ],
+  "three_metrics": {
+    "存续企业数": "国家统计局法人单位数，口径A（当前未提供）",
+    "岗位种类数": "职业分类大典细类计数，口径B（当前未提供）",
+    "在招职位数": "本作品不采集，固定标注『未提供实时在招数据』，口径C",
+    "rule": "三个数量口径严格分开渲染，禁止混用同一个数字；任一未提供即整板块降级"
+  },
+  "four_pending": [
+    "分地区存续企业数 / 岗位种类数（s3）",
+    "大典 2022 / O*NET SOC 编码（s1）",
+    "其余节点 AI 暴露度数值（s4）",
+    "iot 链 4 个节点暴露度数值（s10，已铺 node_id 待补录行）"
+  ],
+  "disclaimers": {
+    "ai_risk": "基于公开研究的暴露度评分，非岗位消失预测",
+    "career_path": "常见成长路径示例，非晋升承诺；实际路径受地区产业与企业影响",
+    "fallback": "通用建议，未纳入统计口径",
+    "region": "静态预置数据，标注年份与统计口径；非实时在招数据",
+    "region_missing": "分地区数据未提供（待补国家统计局法人单位数），本板块不展示占位数值",
+    "code_pending": "编码待补录（职业分类大典 2022 细类码 / O*NET SOC）",
+    "ai_unscoped": "未纳入统计口径（仅展示公开研究的定性趋势，不展示自算评分）",
+    "ai_pending": "该职业的暴露度数值待补录，当前仅展示公开研究的定性趋势，不展示自算评分"
+  }
+}
