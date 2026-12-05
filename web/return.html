@@ -31,19 +31,29 @@ button{font-family:inherit;border:0;border-radius:12px;background:#7c8cff;color:
   </div>
 </div>
 <script>
-// 安全约束：不读取、不信任 URL 上的 out_trade_no / trade_status / sign 等回跳参数。
-// 仅使用本会话内由商户页面自行保存的业务订单号，向服务端查询状态。
+// 安全约束：URL 上的 trade_status / sign / total_amount 等回跳参数一律不采信。
+// 订单号优先取本会话自己保存的值；取不到时允许用回跳地址里的 out_trade_no 仅做「查询」，
+// 发货判定仍完全由服务端（验签通知或 alipay.trade.query）决定。
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var outTradeNo = null;
+  var outTradeNo = null, fromUrl = false;
   try { outTradeNo = sessionStorage.getItem("pm_out_trade_no"); } catch (e) {}
+  if (!outTradeNo) {
+    var m = /[?&]out_trade_no=([A-Za-z0-9_-]{6,64})/.exec(location.search || "");
+    if (m) { outTradeNo = m[1]; fromUrl = true; }
+  }
   var stateEl = $("#state");
 
-  function neutral() {
+  function neutral(text) {
     stateEl.className = "state";
-    stateEl.textContent = "未找到本会话的订单，页面保持中性状态";
+    stateEl.textContent = text || "未找到本会话的订单，页面保持中性状态";
+  }
+  if (fromUrl) {
+    $("#detail").innerHTML = "订单号取自回跳地址，仅用于向服务端查询状态（回跳参数不作为付款成功或发货依据）。"
+      + "付款结果以服务端验签通过的异步通知或 alipay.trade.query 主动查单为准；即使关闭页面，服务端仍会继续处理未决订单。";
   }
   var reconciles = 0;
+  var lastDiag = ""; // 服务端主动查单失败的诊断码（支付宝 sub_code 等），只用于提示，不参与发货判断
   // 异步通知未配置/未送达时的兜底：让服务端主动调 alipay.trade.query 核验（服务端有 3 秒限流）
   function reconcile(next) {
     if (reconciles >= 4) { next(); return; }
@@ -51,7 +61,12 @@ button{font-family:inherit;border:0;border-radius:12px;background:#7c8cff;color:
     fetch("/api/order/reconcile", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ outTradeNo: outTradeNo })
-    }).then(function () { next(); }).catch(function () { next(); });
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && j.detail) { lastDiag = String(j.detail).slice(0, 120); }
+        next();
+      })
+      .catch(function () { next(); });
   }
   function retrySearch() {
     var b = document.getElementById("recheck");
@@ -63,7 +78,7 @@ button{font-family:inherit;border:0;border-radius:12px;background:#7c8cff;color:
   }
   function showRecheck(text) {
     stateEl.className = "state";
-    stateEl.textContent = text;
+    stateEl.textContent = text + (lastDiag ? "（服务端核验诊断：" + lastDiag + "）" : "");
     if (!document.getElementById("recheck")) {
       var b = document.createElement("button");
       b.id = "recheck";
@@ -87,14 +102,22 @@ button{font-family:inherit;border:0;border-radius:12px;background:#7c8cff;color:
       }
     }
     fetch("/api/order/status?outTradeNo=" + encodeURIComponent(outTradeNo))
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (r.status === 404) { return { status: "NOT_FOUND" }; }
+        return r.ok ? r.json() : null;
+      })
       .then(function (s) {
+        if (s && s.status === "NOT_FOUND") {
+          neutral("订单号不存在或已过期，未发货。若刚付款，请回到原页面重新查询。");
+          return;
+        }
         if (!s) { setTimeout(function () { poll(n + 1); }, 1500); return; }
         if (s.status === "DELIVERED" && s.downloadUrl) {
           stateEl.className = "state ok";
           stateEl.textContent = "✅ 已解锁";
-          $("#detail").innerHTML = '报告已生成，<a href="' + s.downloadUrl + '">下载就业地图报告</a>。'
-            + ' <a href="/result" style="margin-left:8px">查看订单详情</a>';
+          $("#detail").innerHTML = '付费内容已解锁：<a href="' + (s.unlockUrl || '/result') + '">进阶路径 / AI 替代率 / 分省地图</a>'
+            + ' ｜ <a href="' + s.downloadUrl + '">下载完整报告</a>'
+            + ' ｜ <a href="/result">订单详情</a>';
           return;
         }
         if (s.status === "REFUNDED") {

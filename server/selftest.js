@@ -8,7 +8,8 @@
  */
 var fs = require('fs');
 var path = require('path');
-var { createOrderStore } = require('./orders');
+var { createOrderStore, PRICE } = require('./orders');
+var { freeLookup, premiumLookup } = require('./lookup');
 var { createMockGateway } = require('./mock_gateway');
 var { buildReport } = require('./report');
 var { renderReportHtml } = require('./report_render');
@@ -41,7 +42,7 @@ function mk(persistPath) {
 }
 function notify(gw, o) {
   return JSON.stringify({ n: Object.assign({ sigOk: true, appIdOk: true, sellerOk: true,
-    tradeStatusOk: true, paid: true, cancelled: false, refunded: false, amount: 9.9 }, o) });
+    tradeStatusOk: true, paid: true, cancelled: false, refunded: false, amount: PRICE }, o) });
 }
 
 var results = [];
@@ -94,7 +95,7 @@ async function run(name, fn) { await fn(); results.push(name); console.log('PASS
   // 4) 通知延迟 / 超时：主动查单核验后再发货（reconcile 异步）
   await run('通知延迟：reconcile 主动查单→核验后发货', async function () {
     var x = mk(), o = x.store.createOrder('物联网工程');
-    x.gw._set(o.outTradeNo, { paid: true, cancelled: false, refunded: false, amount: 9.9 });
+    x.gw._set(o.outTradeNo, { paid: true, cancelled: false, refunded: false, amount: PRICE });
     var r = await x.store.reconcile(o.outTradeNo);
     A(r.status === 'DELIVERED', '查单确认已付后发货');
     A(x.store.getLogs().some(function (l) { return l.status === 'VERIFIED' && l.source === 'query'; }), '核验来源=query');
@@ -141,7 +142,7 @@ async function run(name, fn) { await fn(); results.push(name); console.log('PASS
       var keys = Object.keys(l).sort().join(',');
       A(!/secret|private|key|token|phone|email|name/i.test(keys), '字段名不含敏感项: ' + keys);
       A(JSON.stringify(l).indexOf('操机') < 0, '不含用户查询词');
-      A(typeof l.amount === 'number' && l.amount === 9.9, '金额固定');
+      A(typeof l.amount === 'number' && l.amount === PRICE, '金额固定');
     });
   });
 
@@ -168,7 +169,7 @@ async function run(name, fn) { await fn(); results.push(name); console.log('PASS
     A(x.store.statusOf(o.outTradeNo).status === 'REFUNDED', '同一通知重放不复活');
     x.store.onNotification(notify(x.gw, { outTradeNo: o.outTradeNo, notifyId: 'NID-PAY-2' }));
     A(x.store.statusOf(o.outTradeNo).status === 'REFUNDED', '新通知重放不复活');
-    x.gw._set(o.outTradeNo, { paid: true, amount: 9.9 });
+    x.gw._set(o.outTradeNo, { paid: true, amount: PRICE });
     var r = await x.store.reconcile(o.outTradeNo);
     A(r.status === 'REFUNDED', '主动查单确认已付也不复活');
     A(!x.store.getDownload(o.outTradeNo, token), '下载仍失效');
@@ -195,7 +196,7 @@ async function run(name, fn) { await fn(); results.push(name); console.log('PASS
   // 11) 主动查单：查询异常保持未决（不误标 EXPIRED）+ 同一订单限流，恢复后可正常发货
   await run('主动查单：查询异常不误标 EXPIRED，限流生效，恢复后发货', async function () {
     var x = mk(), o = x.store.createOrder('物联网工程');
-    x.gw._set(o.outTradeNo, { paid: true, amount: 9.9, queryFail: true });
+    x.gw._set(o.outTradeNo, { paid: true, amount: PRICE, queryFail: true });
     var r1 = await x.store.reconcile(o.outTradeNo);
     A(r1.status === 'PENDING_UNCERTAIN', '查询异常应保持未决，实际 ' + r1.status);
     A(x.store.statusOf(o.outTradeNo).status !== 'EXPIRED', '不得把「没查到」当「没付款」');
@@ -205,6 +206,28 @@ async function run(name, fn) { await fn(); results.push(name); console.log('PASS
     var r3 = await x.store.reconcile(o.outTradeNo, { force: true });
     A(r3.status === 'DELIVERED', '查询恢复后应正常发货，实际 ' + r3.status);
     A(x.store.getLogs().some(function (l) { return l.status === 'PENDING_UNCERTAIN' && l.source === 'query'; }), '已记录 PENDING_UNCERTAIN');
+  });
+
+  // 12b) 查单失败要能看见原因：错误码/错误文本透出到响应与日志，但不含密钥、长度受限
+  await run('查单失败诊断：错误码透出（脱敏、截断），限流不吞诊断', async function () {
+    var ordersMod = require('./orders');
+    var text = ordersMod.queryErrorText({ error: { code: '40004', subCode: 'ACQ.TRADE_NOT_EXIST', subMsg: '交易不存在' } });
+    A(text.indexOf('ACQ.TRADE_NOT_EXIST') >= 0, '诊断文本应包含 sub_code，实际 ' + text);
+    A(ordersMod.queryErrorText({}) === '' && ordersMod.queryErrorText(null) === '', '无错误对象时不应编造文本');
+    A(ordersMod.queryErrorText({ error: { subMsg: 'x'.repeat(500) } }).length <= 160, '诊断文本必须截断');
+
+    var x = mk(), o = x.store.createOrder('会计学');
+    x.store.setGateway({
+      queryOrder: async function () {
+        return { ok: false, source: 'query_failed', error: { code: '40004', subCode: 'ACQ.SYSTEM_ERROR', subMsg: '系统繁忙' } };
+      }
+    });
+    var r = await x.store.reconcile(o.outTradeNo, { force: true });
+    A(r.status === 'PENDING_UNCERTAIN', '查单失败仍应保持未决，实际 ' + r.status);
+    A(typeof r.detail === 'string' && r.detail.indexOf('ACQ.SYSTEM_ERROR') >= 0, '响应应带 detail，实际 ' + JSON.stringify(r));
+    var log = x.store.getLogs().filter(function (l) { return l.status === 'PENDING_UNCERTAIN'; }).pop();
+    A(log && log.detail && log.detail.indexOf('ACQ.SYSTEM_ERROR') >= 0, '日志应记录 detail');
+    A(!/PRIVATE KEY|BEGIN RSA/.test(JSON.stringify(r) + JSON.stringify(log)), '诊断信息不得包含密钥');
   });
 
   // 13) 网关查询响应映射：camelCase（SDK exec 实际形状）与 snake_case 都要认出金额/订单号/状态
@@ -242,6 +265,62 @@ async function run(name, fn) { await fn(); results.push(name); console.log('PASS
     try { buildReport({ graph: GRAPH, majors: MAJORS, occupations: OCCS, regionCsv: REGION,
       subject: '操机', orderId: 'X', paidVerified: false }); } catch (e) { threw = true; }
     A(threw, 'paidVerified=false 应拒绝');
+  });
+
+
+  // 15) 免费层只给「相近职业 / 对口岗位」，不得夹带进阶链路、AI 暴露度、分省数据
+  await run('免费层投影：只有相近职业/对口岗位，无链路/无 AI/无分省', async function () {
+    ['操机', '物联网工程'].forEach(function (q) {
+      var free = freeLookup({ graph: GRAPH, majors: MAJORS, occupations: OCCS, subject: q, price: PRICE });
+      A(free.ok, q + ' 应命中');
+      A(free.items.length > 0 && free.items.length <= 3, q + ' 免费层给 1–3 个结果，实际 ' + free.items.length);
+      A(free.price === PRICE, '价格必须由服务端下发');
+      A(!free.chain && !free.ai && !free.provinces, '免费层不得含链路/AI/分省对象');
+      A(typeof free.chain_hint.hops === 'number' && free.chain_hint.hops >= 1, '免费层只能给跳数，不给内容');
+      A(free.chain_hint && free.chain_hint.locked === true, '链路必须标记为锁定');
+      A(JSON.stringify(free).indexOf('替代风险') < 0, '免费层不得含 AI 风险文案');
+      A(JSON.stringify(free.items).indexOf('ai_exposure') < 0, '免费层不得含暴露度字段');
+      A(free.items.every(function (x) { return x.value === undefined && x.exposure === undefined; }), '免费层条目不得带数值');
+    });
+  });
+
+  // 16) 付费内容鉴权：只有 DELIVERED + token 匹配才可获取；退款后立刻失效
+  await run('付费内容鉴权：未付款/错 token 403，退款后立即失效', async function () {
+    var x = mk(), o = x.store.createOrder('操机');
+    A(!x.store.getEntitlement(o.outTradeNo, 'any'), '未付款不得发权益');
+    x.store.onNotification(notify(x.gw, { outTradeNo: o.outTradeNo }));
+    var s = x.store.statusOf(o.outTradeNo);
+    A(s.status === 'DELIVERED', '先正常交付');
+    A(typeof s.unlockUrl === 'string' && s.unlockUrl.indexOf('/unlock?outTradeNo=') === 0, 'DELIVERED 状态必须带 unlockUrl');
+    var token = new URL('http://x' + s.downloadUrl).searchParams.get('token');
+    A(!x.store.getEntitlement(o.outTradeNo, 'bad-token'), '错误 token 必须拒绝');
+    A(!x.store.getEntitlement('NOT-EXIST', token), '不存在订单必须拒绝');
+    var ent = x.store.getEntitlement(o.outTradeNo, token);
+    A(ent && ent.subject === '操机', 'token 正确才返回订单摘要');
+
+    var prem = premiumLookup({ graph: GRAPH, majors: MAJORS, occupations: OCCS, subject: ent.subject });
+    A(prem.ok, '付费层应可生成');
+    A(prem.chain && prem.chain.hops.length >= 1, '付费层包含进阶链路');
+    A(prem.ai.length >= 1, '付费层包含 AI 条目');
+    A(prem.provinces.available && prem.provinces.items.length >= 31, '分省数据必须覆盖 31 个省级区划');
+    A(prem.provinces.note.indexOf('不是统计局在招岗位数') >= 0, '分省数据必须带口径说明');
+    A(prem.provinces.items.every(function (p) { return typeof p.jobs === 'number' && p.heat >= 0 && p.heat <= 100; }), '分省数值必须是 0–100 的整数指数');
+
+    x.store.onRefundNotification(JSON.stringify({ n: { outTradeNo: o.outTradeNo, sigOk: true } }));
+    A(!x.store.getEntitlement(o.outTradeNo, token), '退款后付费内容不可再取');
+    A(!x.store.statusOf(o.outTradeNo).unlockUrl, '退款后不再下发 unlockUrl');
+  });
+
+  // 17) 报告 b 板块：统计口径未接入时附「图谱标注口径」分省热度，且与统计口径分开标注
+  await run('报告：附图谱口径分省热度并标注非统计数字', async function () {
+    var prem = premiumLookup({ graph: GRAPH, majors: MAJORS, occupations: OCCS, subject: '会计学' });
+    var rep = buildReport({ graph: GRAPH, majors: MAJORS, occupations: OCCS, regionCsv: REGION,
+      subject: '会计学', orderId: 'X-RPT', paidVerified: true, provinceData: prem.provinces });
+    A(rep.sections.b.map && rep.sections.b.map.available, '报告 b 板块应附分省热度');
+    var html = renderReportHtml(rep);
+    A(html.indexOf('b-2) 分省岗位热度') >= 0, '报告应渲染分省热度小节');
+    A(html.indexOf('不是统计局在招岗位数') >= 0, '报告必须标注非统计数字');
+    A(html.indexOf('在招岗位数：未接入') >= 0, '报告必须明确在招数据未接入');
   });
 
   fs.rmSync(TMP, { recursive: true, force: true });

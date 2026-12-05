@@ -257,15 +257,32 @@ function pick(obj, camel, snake) {
 
 // SDK exec 返回 Promise（lib/alipay.d.ts: exec(): Promise<...>），故查询必须异步等待。
 // SDK 内部按支付宝公钥做响应验签；业务层再校验订单号、金额与状态。
+// 失败时带上可诊断的错误码：生产环境排查「查单失败」必须看得到 sub_code，
+// 但只截取错误文本、绝不回传密钥或完整报文。
+function shortText(v, n) {
+  if (v === undefined || v === null) return undefined;
+  return String(v).slice(0, n || 120);
+}
+
 async function queryOrder(outTradeNo) {
   var ctx = makeSdk();
   var r;
   try {
     r = await ctx.sdk.exec('alipay.trade.query', { bizContent: { out_trade_no: outTradeNo } });
   } catch (e) {
-    return { ok: false, source: 'query_exception' };
+    return { ok: false, source: 'query_exception', error: { message: shortText(e && e.message, 160) } };
   }
-  if (!r || r.code !== '10000') return { ok: false, source: 'query_failed' };
+  if (!r || r.code !== '10000') {
+    return {
+      ok: false,
+      source: 'query_failed',
+      error: {
+        code: shortText(r && r.code, 20),
+        subCode: shortText(pick(r, 'subCode', 'sub_code'), 60),
+        subMsg: shortText(pick(r, 'subMsg', 'sub_msg'), 120)
+      }
+    };
+  }
   return mapQueryResponse(r, outTradeNo);
 }
 

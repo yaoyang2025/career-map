@@ -17,9 +17,21 @@ var fs = require('fs');
 var path = require('path');
 var crypto = require('crypto');
 
-var PRICE = 9.9;
+var PRICE = 0.49;
 var AMOUNT_EPS = 1e-6;
 var RECONCILE_MIN_INTERVAL_MS = 3000; // 同一订单主动查单的最小间隔（回跳页会重试）
+
+// 把网关查单失败原因整理成一行（截断）：只含支付宝错误码与错误文本，不含密钥或完整报文。
+function queryErrorText(q) {
+  if (!q || !q.error) return '';
+  var e = q.error;
+  var parts = [];
+  if (e.code) parts.push(String(e.code));
+  if (e.subCode) parts.push(String(e.subCode));
+  if (e.subMsg) parts.push(String(e.subMsg));
+  if (!parts.length && e.message) parts.push(String(e.message));
+  return parts.join(' | ').slice(0, 160);
+}
 
 function createOrderStore(opts) {
   opts = opts || {};
@@ -81,6 +93,8 @@ function createOrderStore(opts) {
     };
     if (extra.degraded && extra.degraded.length) rec.degraded = extra.degraded.slice();
     if (extra.reason) rec.reason = extra.reason;
+    // detail 只用于运维定位（如支付宝 sub_code/sub_msg），固定压成一行并截断，不含密钥/用户输入
+    if (extra.detail) rec.detail = String(extra.detail).replace(/\s+/g, ' ').slice(0, 160);
     logs.push(rec);
     if (logs.length > 500) logs = logs.slice(-500);
     persist();
@@ -112,6 +126,12 @@ function createOrderStore(opts) {
 
   function downloadUrl(o) {
     return '/api/report/download?outTradeNo=' + encodeURIComponent(o.outTradeNo)
+      + '&token=' + encodeURIComponent(o.downloadToken);
+  }
+
+  // 付费内容页地址：token 与下载链接同源，仍需服务端二次校验订单状态
+  function unlockUrl(o) {
+    return '/unlock?outTradeNo=' + encodeURIComponent(o.outTradeNo)
       + '&token=' + encodeURIComponent(o.downloadToken);
   }
 
@@ -233,9 +253,13 @@ function createOrderStore(opts) {
     try { q = await Promise.resolve(g.queryOrder(outTradeNo)); }
     catch (e) { q = { ok: false, source: 'query_exception' }; }
     if (!q || !q.ok) {
-      // 结果不明确：保持未决，等下一次通知或下一次主动查单，不误标 EXPIRED
-      logEvent(outTradeNo, 'PENDING_UNCERTAIN', { source: 'query', reason: 'QUERY_FAILED' });
-      return { status: 'PENDING_UNCERTAIN', source: (q && q.source) || 'query_failed' };
+      // 结果不明确：保持未决，等下一次通知或下一次主动查单，不误标 EXPIRED。
+      // 同时把支付宝返回的错误码写进日志与响应（截断），否则线上「查单失败」无从定位。
+      var detail = queryErrorText(q);
+      logEvent(outTradeNo, 'PENDING_UNCERTAIN', { source: 'query', reason: 'QUERY_FAILED', detail: detail });
+      var pending = { status: 'PENDING_UNCERTAIN', source: (q && q.source) || 'query_failed' };
+      if (detail) pending.detail = detail;
+      return pending;
     }
     if (q.outTradeNoOk === false) {
       o.status = 'AMOUNT_MISMATCH';
@@ -304,11 +328,22 @@ function createOrderStore(opts) {
     return o.reportFile;
   }
 
+  /**
+   * 付费内容鉴权：只有 DELIVERED 且 token 匹配才返回订单摘要。
+   * 退款 / 未付款 / token 不符一律 null，不区分原因（避免探测）。
+   */
+  function getEntitlement(outTradeNo, token) {
+    var o = orders.get(String(outTradeNo || ''));
+    if (!o || o.status !== 'DELIVERED') return null;
+    if (!token || token !== o.downloadToken) return null;
+    return { outTradeNo: o.outTradeNo, subject: o.subject, amount: PRICE, deliveredAt: o.deliveredAt || null };
+  }
+
   function statusOf(outTradeNo) {
     var o = orders.get(outTradeNo);
     if (!o) return null;
     var s = { outTradeNo: o.outTradeNo, status: o.status, amount: PRICE };
-    if (o.status === 'DELIVERED' && o.reportFile) s.downloadUrl = downloadUrl(o);
+    if (o.status === 'DELIVERED' && o.reportFile) { s.downloadUrl = downloadUrl(o); s.unlockUrl = unlockUrl(o); }
     if (o.status === 'REFUNDED') s.refunded = true;
     return s;
   }
@@ -321,6 +356,7 @@ function createOrderStore(opts) {
     reconcile: reconcile,
     onRefundNotification: onRefundNotification,
     getDownload: getDownload,
+    getEntitlement: getEntitlement,
     statusOf: statusOf,
     getLogs: function () { return logs.slice(); },
     notifyEventCount: function () { return notifyEvents.size; },
@@ -329,4 +365,4 @@ function createOrderStore(opts) {
   };
 }
 
-module.exports = { createOrderStore: createOrderStore, PRICE: PRICE };
+module.exports = { createOrderStore: createOrderStore, PRICE: PRICE, queryErrorText: queryErrorText };

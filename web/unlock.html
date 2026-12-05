@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>已解锁 · 进阶路径 · AI 替代率 · 分省热度</title>
+<style>
+:root{--bg:#0f1220;--card:#1b2036;--ink:#eef1ff;--sub:#9aa3c7;--acc:#7c8cff;--warm:#ffb35c;--ok:#59d9a4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 16px 56px}
+h1{font-size:21px;margin:6px 0 4px}h2{font-size:15px;color:var(--sub);margin:26px 0 10px;font-weight:600}
+.badge{display:inline-block;background:#262c4a;color:var(--acc);border-radius:20px;padding:2px 10px;font-size:12px}
+.meta{color:var(--sub);font-size:12px;margin-top:4px}
+.card{background:var(--card);border:1px solid #2b3254;border-radius:14px;padding:14px}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px}
+.hop{flex:0 0 76%;scroll-snap-align:start;background:var(--card);border:1px solid #333a60;border-radius:16px;padding:14px}
+.hop .n{font-size:12px;color:var(--acc)}.hop h3{margin:4px 0 8px;font-size:16px}
+.hop dl{margin:0;font-size:13px}.hop dt{color:var(--sub);margin-top:6px}.hop dd{margin:1px 0 0}
+.future{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.future span{background:#1d3a34;color:var(--ok);border-radius:8px;padding:4px 9px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+th,td{border:1px solid #2b3254;padding:8px;text-align:left;vertical-align:top}
+th{background:#20264a;color:#9aa3c7;font-weight:500}
+.mapbox{background:#151a2e;border:1px solid #2b3254;border-radius:16px;padding:8px}
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:12px;margin-top:8px}
+.legend i{display:inline-block;width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,#232a4a,#7c8cff)}
+.dim{color:var(--sub);font-size:12px;margin-top:6px}
+.btn{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:12px;font-weight:600;margin-top:10px}
+.primary{background:var(--acc);color:#fff}.ghost{background:#2a3155;color:var(--ink)}
+.err{color:var(--warm)}
+ul{margin:6px 0;padding-left:18px}
+footer{margin-top:34px;border-top:1px dashed #2b3254;padding-top:12px;color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">已付款 · 服务端核验后下发</span>
+  <h1 id="title">正在校验订单权益…</h1>
+  <div class="meta" id="meta"></div>
+  <div id="err" class="err"></div>
+
+  <div id="content" hidden>
+    <h2>进阶路径（3–4 跳，横向滑动）</h2>
+    <div class="rail" id="rail"></div>
+    <div class="future" id="future"></div>
+
+    <h2>AI 替代率 / 暴露度</h2>
+    <div id="ai"></div>
+
+    <h2>中国分省岗位热度地图</h2>
+    <div class="mapbox">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="中国分省岗位热度地图"></svg>
+      <div class="legend"><span>热度低</span><i></i><span>高</span><span id="mapsrc" style="margin-left:auto"></span></div>
+    </div>
+    <div class="dim" id="mapnote"></div>
+    <div id="topTable"></div>
+
+    <h2>3 条决策建议</h2>
+    <div id="sugg"></div>
+
+    <h2>完整报告</h2>
+    <a class="btn primary" id="dl" href="#">下载完整报告（HTML）</a>
+    <a class="btn ghost" href="/">再查一个专业或工种</a>
+  </div>
+</div>
+<footer id="foot"></footer>
+<script>
+var ORD = '', TOKEN = '';
+var esc = function (s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+};
+function fail(msg, detail) {
+  document.getElementById('title').textContent = msg;
+  document.getElementById('err').textContent = detail || '';
+  document.getElementById('content').hidden = true;
+}
+function colorOf(heat) {
+  var t = Math.max(0, Math.min(100, Number(heat) || 0)) / 100;
+  var a = [35, 42, 74], b = [124, 140, 255];
+  var c = a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); });
+  return 'rgb(' + c.join(',') + ')';
+}
+function drawMap(geo, prov) {
+  var svg = document.getElementById('map');
+  svg.setAttribute('viewBox', geo.viewBox);
+  var byShort = {};
+  (prov.items || []).forEach(function (p) { byShort[p.short || p.name] = p; });
+  svg.innerHTML = (geo.provinces || []).map(function (p) {
+    var v = byShort[p.short] || { jobs: 0, heat: 0 };
+    return '<path d="' + p.d + '" fill="' + colorOf(v.heat) + '" stroke="#0f1220" stroke-width="0.6">'
+      + '<title>' + esc(p.short) + '：相关岗位 ' + v.jobs + ' 个（图谱口径）· 热度 ' + v.heat + '</title></path>';
+  }).join('');
+  document.getElementById('mapsrc').textContent = '地图数据：DataV.GeoAtlas（仅几何）';
+  document.getElementById('mapnote').textContent = prov.note + ' ｜ 来源：' + prov.source;
+  var top = (prov.items || []).filter(function (p) { return p.jobs > 0; }).slice(0, 10);
+  document.getElementById('topTable').innerHTML = '<table><tr><th>省份</th><th>相关岗位数（图谱口径）</th><th>热度指数</th></tr>'
+    + top.map(function (p) {
+      return '<tr><td>' + esc(p.name) + '</td><td>' + p.jobs + '</td><td>' + p.heat + '</td></tr>';
+    }).join('') + '</table><div class="dim">在招岗位数：未接入（不展示统计口径数字）。</div>';
+}
+function render(d) {
+  document.getElementById('title').textContent = '《' + d.subject + '》进阶地图';
+  document.getElementById('meta').textContent = '订单 ' + (d.order ? d.order.outTradeNo : '') + ' ｜ 付款核验通过后由服务端下发 ｜ 金额 ¥' + (d.order ? d.order.amount : '');
+  var ch = d.chain;
+  if (ch) {
+    document.getElementById('rail').innerHTML = '<div class="hop"><div class="n">起点 · ' + esc(d.entry_name) + '</div><h3>'
+      + esc(ch.label) + '</h3><dl><dt>当前位置</dt><dd>以当前专业 / 职业为起点，向右滑动看 ' + ch.hops.length + ' 跳</dd></dl></div>'
+      + ch.hops.map(function (h, i) {
+        return '<div class="hop"><div class="n">第 ' + (i + 1) + ' 跳 · ' + esc(h.years) + '</div><h3>' + esc(h.name) + '</h3>'
+          + '<dl><dt>为什么要往这走</dt><dd>' + esc(h.why) + '</dd>'
+          + '<dt>要补什么</dt><dd>' + esc((h.skills || []).join('、') || '按节点技能缺口补齐') + '</dd>'
+          + '<dt>大概多久</dt><dd>' + esc(h.years) + '</dd></dl></div>';
+      }).join('');
+    document.getElementById('future').innerHTML = (ch.future || []).map(function (f) {
+      return '<span>未来方向 · ' + esc(f) + '</span>';
+    }).join('');
+  } else {
+    document.getElementById('rail').innerHTML = '<div class="card">未匹配到进阶链，仅给通用建议（未纳入统计口径）。</div>';
+  }
+  document.getElementById('ai').innerHTML = '<table><tr><th>节点 / 岗位</th><th>暴露度或降级说明</th><th>来源 / 年份</th></tr>'
+    + (d.ai || []).map(function (x) {
+      return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.text) + '</td><td>'
+        + esc((x.source || '—') + ' · ' + (x.year || '—')) + '</td></tr>';
+    }).join('') + '</table><div class="dim">' + esc(d.disclaimers.ai) + '</div>';
+  document.getElementById('sugg').innerHTML = (d.suggestions || []).map(function (s) {
+    return '<div class="card" style="margin-bottom:10px"><b>' + esc(s.title) + '</b><p style="color:var(--sub);font-size:13px;margin:4px 0 0">' + esc(s.text) + '</p></div>';
+  }).join('');
+  document.getElementById('dl').href = '/api/report/download?outTradeNo=' + encodeURIComponent(ORD) + '&token=' + encodeURIComponent(TOKEN);
+  document.getElementById('foot').textContent = d.disclaimers.path + ' ｜ ' + d.disclaimers.ai + ' ｜ ' + d.note;
+  document.getElementById('content').hidden = false;
+  if (d.provinces && d.provinces.available) {
+    fetch('/data/china_provinces.json', { cache: 'force-cache' })
+      .then(function (r) { return r.json(); })
+      .then(function (geo) { drawMap(geo, d.provinces); })
+      .catch(function () { document.getElementById('mapnote').textContent = '地图几何加载失败（/data/china_provinces.json）'; });
+  } else {
+    document.getElementById('mapnote').textContent = '无分省数据可展示。';
+  }
+}
+(function () {
+  var u = new URLSearchParams(location.search);
+  ORD = u.get('outTradeNo') || '';
+  TOKEN = u.get('token') || '';
+  if (!ORD || !TOKEN) {
+    try { ORD = ORD || sessionStorage.getItem('pm_out_trade_no') || ''; } catch (e) {}
+    fail('缺少订单号或访问令牌', '请从支付结果页的「查看已解锁内容」进入，或先完成支付。');
+    return;
+  }
+  fetch('/api/unlock?outTradeNo=' + encodeURIComponent(ORD) + '&token=' + encodeURIComponent(TOKEN), { cache: 'no-store' })
+    .then(function (r) {
+      return r.json().then(function (j) { return { status: r.status, j: j }; });
+    })
+    .then(function (res) {
+      if (res.status === 403) return fail('未解锁或权益已回收', '订单未完成付款、已退款，或访问令牌不匹配。本页不会展示付费内容。');
+      if (res.status !== 200 || !res.j.ok) return fail('内容加载失败', (res.j && (res.j.error || res.j.reason)) || '');
+      render(res.j);
+    })
+    .catch(function () { fail('网络异常', '请稍后重试。'); });
+})();
+</script>
+</body>
+</html>

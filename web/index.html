@@ -23,20 +23,18 @@ button{font-family:inherit;cursor:pointer;border:0;border-radius:12px}
 .c{background:var(--card);border:1px solid #2b3254;border-radius:14px;padding:12px 14px}
 .c b{font-size:15px}.c p{margin:4px 0 0;color:var(--sub);font-size:13px}
 .tag{color:var(--ok);font-size:12px}
-.hook{background:linear-gradient(135deg,#2a2350,#1b2036);border:1px solid #4a3f7a;border-radius:14px;padding:14px;margin-top:12px}
-.hook b{color:var(--warm)}
 .ring{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-top:8px}
 .chip{flex:0 0 auto;background:#232a4a;border:1px solid #39426e;color:var(--ink);padding:8px 13px;border-radius:20px;font-size:13px;white-space:nowrap}
 .chip.on{background:var(--acc);border-color:var(--acc)}
-.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px;margin-top:8px}
-.hop{flex:0 0 78%;scroll-snap-align:start;background:var(--card);border:1px solid #333a60;border-radius:16px;padding:14px}
-.hop .n{font-size:12px;color:var(--acc)}.hop h3{margin:4px 0 8px;font-size:16px}
-.hop dl{margin:0;font-size:13px}.hop dt{color:var(--sub);margin-top:6px}.hop dd{margin:1px 0 0}
-.future{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.future span{background:#1d3a34;color:var(--ok);border-radius:8px;padding:4px 9px;font-size:12px}
+.lock{background:linear-gradient(135deg,#2a2350,#1b2036);border:1px solid #4a3f7a;border-radius:16px;padding:14px 16px}
+.lock b.h{color:var(--warm);font-size:15px}
+.lock ul{margin:8px 0 0;padding-left:18px;color:var(--sub);font-size:13px}
+.lock li{margin:3px 0}
+.lock .note{color:var(--sub);font-size:12px;margin-top:8px}
+.lock .hintline{color:var(--acc);font-size:12px;margin-top:8px}
 .pay{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 22%);padding:14px 0 4px;margin-top:18px}
 .price{display:flex;justify-content:space-between;align-items:center;background:#20264a;border:1px solid #3a4478;border-radius:14px;padding:12px 14px}
-.price small{color:var(--sub)}.price b{font-size:20px;color:var(--warm)}
+.price small{color:var(--sub)}.price b{font-size:22px;color:var(--warm)}
 .disc{color:var(--sub);font-size:11px;line-height:1.5;margin-top:12px;border-top:1px dashed #2b3254;padding-top:10px}
 #intro{display:none;margin-top:20px}
 body.home #intro{display:grid;gap:10px}
@@ -59,35 +57,32 @@ body.home #intro{display:grid;gap:10px}
   <span class="badge">PAYATHON 2026 · Vibe Pay</span>
   <h1>专业就业地图</h1>
   <div class="sub">填专业或填你现在干的活儿，看下一步往哪走。不做简历匹配。</div>
-  <div id="boot">正在加载唯一数据源…</div>
+  <div id="boot">正在加载服务端数据源…</div>
   <input id="q" placeholder="如：物联网工程 / 操机 / 会计 / 平面设计" autocomplete="off">
   <button class="btn" id="go" disabled>查一下</button>
   <div class="hint" id="fuzzy"></div>
 
   <div id="intro">
     <div class="ic"><b>1 · 输入</b><p>填专业，或直接填你现在干的活儿——口语叫法（比如「操机」）也能认出对应的职业。</p></div>
-    <div class="ic"><b>2 · 先看现在</b><p>免费给 3 个对口 / 相近职业：相近在哪、转过去要补什么、AI 暴露度的定性趋势、地域提示。</p></div>
-    <div class="ic"><b>3 · 再看下一步</b><p>¥9.9 解锁 3–4 跳进阶链、分地区数据、AI 暴露指数与 3 条决策建议，付款核验通过后即时生成。</p></div>
+    <div class="ic"><b>2 · 免费看现在</b><p>免费给 3 个相近职业 / 对口岗位：相近在哪、转过去要补什么、地域提示。免费层不含 AI 数值，也不含进阶路径。</p></div>
+    <div class="ic"><b>3 · 付费看下一步</b><p><b class="p-now">¥0.49</b> 解锁 3–4 跳进阶路径、AI 替代率、中国分省岗位热度地图与 3 条决策建议，付款核验通过后由服务端下发。</p></div>
     <div class="ic"><b>示例 · 点一下直接看</b><p><span class="ex" data-q="操机">操机</span><span class="ex" data-q="会计学">会计学</span><span class="ex" data-q="物联网工程">物联网工程</span><span class="ex" data-q="视觉传达设计">视觉传达设计</span></p></div>
-    <div class="ic wide"><b>数据与口径</b><p>静态预置数据集，不采集实时在招数据、不做简历匹配。免费层只给有公开研究来源的定性与地域提示；暴露度仅部分节点有来源，其余统一标注「未纳入统计口径」，不展示自算评分。存续企业数 / 岗位种类数 / 在招职位数是三个独立口径，不混用。进阶路径为常见成长路径示例，非晋升承诺。</p></div>
+    <div class="ic wide"><b>数据与口径</b><p>静态预置数据集，不采集实时在招数据、不做简历匹配。免费层只给相近理由、要补的技能与定性地域提示；进阶路径、AI 暴露度、分省热度都在付款核验通过后才从服务端下发。暴露度仅部分节点有公开来源，其余统一标注「未纳入统计口径」，不展示自算评分。分省热度是图谱标注口径，不是统计局在招岗位数。进阶路径为常见成长路径示例，非晋升承诺。</p></div>
   </div>
 
   <div id="result" hidden>
     <div class="sec"><h2 id="resTitle">匹配结果</h2><div class="cards3" id="cards"></div></div>
-    <div class="hook" id="hook"></div>
     <div class="sec">
       <h2>相近职业 / 对口岗位 · 点一下换起点重算</h2>
       <div class="ring" id="ring"></div>
     </div>
     <div class="sec">
-      <h2>职业进阶地图（横向滑动）</h2>
-      <div class="rail" id="rail"></div>
-      <div class="future" id="future"></div>
-      <div class="disc" id="pathDisc"></div>
+      <h2>下一步：进阶路径 + AI 替代率 + 分省热度</h2>
+      <div class="lock" id="lock"></div>
     </div>
     <div class="pay">
-      <div class="price"><small>《<span id="rptName">就业地图</span>》完整版<br>含分地区数据 + 全链路 + 决策建议</small><b>¥9.9</b></div>
-      <button class="btn" id="unlock">查看完整进阶地图与分地区数据 ¥9.9</button>
+      <div class="price"><small>《<span id="rptName">就业地图</span>》完整版<br>进阶路径 + AI 替代率 + 分省热度 + 报告</small><b class="p-now">¥0.49</b></div>
+      <button class="btn" id="unlock">解锁进阶路径与分省热度 <span class="p-now">¥0.49</span></button>
     </div>
     <div class="disc" id="footDisc"></div>
   </div>
@@ -95,224 +90,186 @@ body.home #intro{display:grid;gap:10px}
 
 <div class="mask" id="mask"><div class="dlg">
   <h3>确认解锁</h3>
-  <p>商品：《<span id="dName">就业地图</span>》完整报告<br>金额：<b style="color:var(--warm)">¥9.9</b><br>交付：付款核验通过后即时生成并下载，绑定本订单。</p>
+  <p>商品：《<span id="dName">就业地图</span>》完整版<br>金额：<b style="color:var(--warm)" class="p-now">¥0.49</b><br>交付：付款核验通过后由服务端下发进阶路径 / AI 替代率 / 分省地图，并生成可下载报告，绑定本订单。</p>
   <p id="dNote"></p>
   <div id="dResult" style="font-size:13px;line-height:1.6;color:var(--ok);margin-top:8px"></div>
-  <div class="row"><button class="ghost" id="cancel">再想想</button><button class="go" id="confirm">确认支付 ¥9.9</button></div>
+  <div class="row"><button class="ghost" id="cancel">再想想</button><button class="go" id="confirm">确认支付 <span class="p-now">¥0.49</span></button></div>
 </div></div>
 
-<!-- 单一数据源：前端不内联任何专业词表 / 职业词表 / 进阶链副本 -->
-<script src="../server/graph.js"></script>
 <script>
-let PAYMENT_READY = false;
-const $ = s => document.querySelector(s);
-let DATA = null, current = { name: "", chain: null, ring: [], majorRef: false };
+var PAYMENT_READY = false, PRICE = 0.49;
+var $ = function (s) { return document.querySelector(s); };
+var current = { name: '' };
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 
 // 收银台唤起：按官方 Node.js 示例，把 pageExec 返回的 HTML form 渲染进页面并自动提交。
 // 禁止用 window.location.href 直接跳转该 HTML，否则只会显示参数而无法唤起支付宝。
-if (typeof window.AIPAY_CHECKOUT !== "function") {
+if (typeof window.AIPAY_CHECKOUT !== 'function') {
   window.AIPAY_CHECKOUT = function (ctx) {
     var html = ctx && ctx.payParams && ctx.payParams.paymentHtml;
     if (!html) return false;
-    var container = document.createElement("div");
+    var container = document.createElement('div');
     container.innerHTML = html;
-    container.style.cssText = "position:fixed;inset:0;z-index:9999;background:#fff;overflow:auto";
+    container.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;overflow:auto';
     document.body.appendChild(container);
-    var form = container.querySelector("form");
+    var form = container.querySelector('form');
     if (form) { form.submit(); return true; }
     return false;
   };
 }
 
-// 方案 3 兜底：前端卡片层再按 id 去重一次，杜绝重复卡片
-const dedupeById = arr => {
-  const s = new Set();
-  return (arr || []).filter(x => {
-    if (!x || !x.id || s.has(x.id)) return false;
-    s.add(x.id); return true;
-  });
-};
-const labelOf = n => (n && (n.label || n.name)) || "";
+function setPrice(p) {
+  PRICE = Number(p) || PRICE;
+  var text = '¥' + (Math.round(PRICE * 100) / 100).toFixed(2);
+  document.querySelectorAll('.p-now').forEach(function (el) { el.textContent = text; });
+}
 
-async function boot() {
-  try {
-    const [m, o, g] = await Promise.all([
-      fetch("../data/majors.json").then(r => r.json()),
-      fetch("../data/occupations.json").then(r => r.json()),
-      fetch("../data/career_graph.json").then(r => r.json())
-    ]);
-    if (!window.CareerGraph) throw new Error("graph.js 未加载");
-    DATA = { majors: m, occupations: o, graph: g };
-    $("#go").disabled = false;
-    $("#boot").textContent = `已挂载唯一数据源：${g.meta.node_count} 节点 / ${g.meta.edge_count} 边 / ${g.meta.complete_chains} 条完整链 · 有来源暴露度节点 ${g.meta.ai_exposure_sourced_nodes} 个 · 专业岗位按 ${g.meta.major_node_binding} 绑定`;
-    $("#footDisc").innerHTML = `${g.meta.disclaimer_ai}<br>${g.meta.disclaimer_path}<br>存续企业数 / 岗位种类数 / 在招职位数为三个独立口径，禁止混用；本作品不采集实时在招数据。当前：${g.meta.region_status}。未覆盖结果为「${g.meta.disclaimer_fallback}」。`;
-    // 收款通道是否开放只认服务端配置，前端不自行判定、不模拟付款
+function boot() {
+  fetch('/api/config', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
+    if (cfg && cfg.price) setPrice(cfg.price);
+    PAYMENT_READY = !!(cfg && cfg.paymentReady);
+    if (!PAYMENT_READY) {
+      var miss = (cfg && cfg.configSummary && cfg.configSummary.missing) || [];
+      $('#dNote').textContent = '收款通道未开放：' + (miss.length ? '待配置 ' + miss.join('、') : '网关实现未就绪')
+        + '；本页不模拟付款、不生成假报告。';
+    } else {
+      $('#dNote').textContent = '价格 ' + '¥' + PRICE.toFixed(2) + '，按下确认即创建订单并唤起收银台。';
+    }
+    $('#go').disabled = false;
+    $('#boot').textContent = '免费层：相近职业 / 对口岗位 · 进阶路径、AI 替代率、分省热度在服务端付款核验后下发';
     try {
-      const cfg = await fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null);
-      PAYMENT_READY = !!(cfg && cfg.paymentReady);
-      if (!PAYMENT_READY) {
-        const miss = cfg && cfg.configSummary && cfg.configSummary.missing || [];
-        $("#dNote").textContent = "收款通道未开放：" + (miss.length ? "待配置 " + miss.join("、") : "网关实现未就绪")
-          + "；本页不模拟付款、不生成假报告。";
-      }
-    } catch (e) { PAYMENT_READY = false; }
-    // 商品页 CTA 带 ?q= 进来时，直接预填并查询
-    try {
-      const q = new URLSearchParams(location.search).get("q");
-      if (q && !$("#go").disabled) { $("#q").value = q; $("#go").click(); }
+      var q = new URLSearchParams(location.search).get('q');
+      if (q && !$('#go').disabled) { $('#q').value = q; $('#go').click(); }
     } catch (e) {}
-  } catch (e) {
-    $("#boot").className = "err";
-    $("#boot").textContent = "数据加载失败：请在项目根目录启动静态服务（python3 -m http.server 8080），不要用 file:// 直接打开。本页不内置副本数据，避免词表漂移。";
-  }
-}
-const DPATH = () => DATA.graph.meta.disclaimer_path;
-const DAI = () => DATA.graph.meta.disclaimer_ai;
-const chainById = id => DATA.graph.chains.find(c => c.id === id) || null;
-const skillsText = s => Array.isArray(s) ? s.join("、") : (s || "按节点技能缺口补齐");
-const card = (title, sub, extra) => `<div class="c"><b>${title}</b><p>${sub}</p>${extra || ""}</div>`;
-
-// 兜底节点（未纳入统计口径）由 graph.js 保证只输出定性文案，绝不拼接数值
-function riskLine(node) { return CareerGraph.renderRiskLine(node).text; }
-function regionLine(node) {
-  return "地域提示：" + (node && node.region_hint ? node.region_hint : "按地区产业结构分布，分地区数字未提供");
-}
-
-function render(r) {
-  $("#fuzzy").textContent = "";
-  if (r.kind === "fuzzy") {
-    $("#fuzzy").textContent = `你是不是想查「${r.candidate.name}」？已为你按它展示。`;
-    r = CareerGraph.resolveInput(DATA.majors, DATA.occupations, r.candidate.name);
-  }
-  $("#result").hidden = false;
-  document.body.classList.remove("home");
-
-  if (r.kind === "major") {
-    const sub = CareerGraph.queryMajorSubgraph(DATA.graph, DATA.majors, r.hit);
-    const ch = sub.chain;
-    const nodes = dedupeById(sub.occupation_nodes).slice(0, 3);
-    current = { name: r.hit.name, chain: ch, ring: nodes.map(n => ({ id: n.id, name: labelOf(n) })), majorRef: true };
-    $("#resTitle").textContent = `${r.hit.name} · ${nodes.length} 个对口岗位`;
-    $("#cards").innerHTML = nodes.map(n =>
-      card(labelOf(n), riskLine(n) + "。" + regionLine(n) + "。", `<span class="tag">${DAI()}</span>`)).join("");
-    $("#hook").innerHTML = `<b>进阶钩子：</b>从「${sub.entry_name}」切入「${ch.hops[0].name}」<br>点上方对口岗位可切换起点、查看它的相近职业与进阶链。<br><span class="tag">${DPATH()}</span>`;
-    renderChain(ch, sub.entry_name, true, current.ring);
-  } else {
-    const occ = r.hit || { name: r.candidate ? r.candidate.name : $("#q").value, chain: null, node: null };
-    const ch = chainById(occ.chain) || chainById("ch_cnc");
-    const ring = dedupeById(ch.ring.slice(0, 4)).map(x => ({
-      id: x.id, name: x.name, 相近理由: x["相近理由"], 需补技能: x["需补技能"]
-    }));
-    current = { name: occ.name, chain: ch, ring: ring, majorRef: false };
-    $("#resTitle").textContent = `${occ.name} · 3 个相近职业 / 相近工作`;
-    $("#cards").innerHTML = ring.slice(0, 3).map(x => {
-      const n = CareerGraph.findNode(DATA.graph, x.id);
-      return card(x.name, `相近在哪：${x["相近理由"]}；转过去要补：${x["需补技能"]}。${riskLine(n)}。${regionLine(n)}。`,
-        `<span class="tag">${DAI()}</span>`);
-    }).join("");
-    $("#hook").innerHTML = `<b>最典型进阶方向：</b>${occ.name} → <b>${ch.hops[0].name}</b><br><span class="tag">${DPATH()}</span>`;
-    renderChain(ch, occ.name, false, current.ring);
-  }
-  $("#rptName").textContent = current.name + " 就业地图";
-  $("#dName").textContent = current.name + " 就业地图";
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function drawRail(hops, startLabel, majorRef, headTitle) {
-  const title = headTitle || current.chain.label;
-  const head = `<div class="hop"><div class="n">起点 · ${startLabel}</div><h3>${title}</h3>
-    <dl><dt>当前位置</dt><dd>${majorRef ? "参考路径 · 你的对口岗位：" + startLabel + "；向右滑动看 3 跳" : "以当前起点重算，向右滑动看 3–4 跳"}</dd></dl></div>`;
-  $("#rail").innerHTML = head + hops.map((h, i) => `<div class="hop">
-    <div class="n">第 ${i + 1} 跳 · ${h.years}</div><h3>${h.name}</h3>
-    <dl><dt>为什么要往这走</dt><dd>${h.why}</dd>
-        <dt>要补什么</dt><dd>${skillsText(h.skills)}</dd>
-        <dt>大概多久</dt><dd>${h.years}</dd></dl></div>`).join("");
-}
-function drawFuture(tags) {
-  $("#future").innerHTML = (tags || []).map(f => `<span>未来方向 · ${f}</span>`).join("");
-}
-function renderChain(ch, startLabel, majorRef, ring) {
-  const chips = dedupeById(ring);
-  $("#ring").innerHTML = chips.map((x, i) => `<button class="chip ${i === 0 ? "on" : ""}" data-id="${x.id}" data-name="${x.name}">${x.name}</button>`).join("");
-  $("#ring").querySelectorAll(".chip").forEach(b => b.onclick = () => {
-    $("#ring").querySelectorAll(".chip").forEach(x => x.classList.remove("on"));
-    b.classList.add("on");
-    current.name = b.dataset.name;
-    $("#rptName").textContent = current.name + " 就业地图";
-    $("#dName").textContent = current.name + " 就业地图";
-    // 切换起点 → 用同一份图谱重新算子图，生成新链路
-    const sg = CareerGraph.querySubgraph(DATA.graph, b.dataset.id);
-    const hops = sg.chain.map(h => ({ name: h.name, why: h.why, skills: h.skills, years: h.years }));
-    drawRail(hops.length ? hops : ch.hops, current.name, majorRef, `以「${current.name}」为起点重算的链路`);
-    drawFuture(sg.future_tags.length ? sg.future_tags : ch.future);
+  }).catch(function () {
+    $('#boot').className = 'err';
+    $('#boot').textContent = '服务端不可达：请在项目根目录启动 node server/server.js（本页不含数据副本，避免前端绕过付费层）。';
   });
-  drawRail(ch.hops, startLabel, majorRef);
-  drawFuture(ch.future);
-  $("#pathDisc").textContent = DPATH() + " ｜ " + DAI();
 }
 
-$("#go").onclick = () => {
-  if (!DATA) return;
-  const r = CareerGraph.resolveInput(DATA.majors, DATA.occupations, $("#q").value);
-  if (r.kind === "empty") { $("#fuzzy").textContent = "先输入一个专业名或职业名～"; return; }
-  render(r);
+function card(title, body) {
+  return '<div class="c"><b>' + esc(title) + '</b><p>' + esc(body) + '</p></div>';
+}
+
+function render(d) {
+  $('#fuzzy').textContent = '';
+  if (d.fuzzy) $('#fuzzy').textContent = '你是不是想查「' + d.fuzzy + '」？已为你按它展示。';
+  current.name = d.subject;
+  document.body.classList.remove('home');
+  $('#result').hidden = false;
+  $('#resTitle').textContent = d.title;
+  $('#cards').innerHTML = (d.items || []).map(function (x) {
+    var body = '相近在哪：' + (x.why || '—');
+    if (x.need) body += '；转过去要补：' + x.need;
+    body += '。地域提示：' + (x.region_hint || '按地区产业结构分布');
+    return card(x.name, body);
+  }).join('');
+  $('#ring').innerHTML = (d.ring || []).map(function (x, i) {
+    return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-q="' + esc(x.name) + '">' + esc(x.name) + '</button>';
+  }).join('');
+  $('#ring').querySelectorAll('.chip').forEach(function (b) {
+    b.onclick = function () {
+      $('#ring').querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      lookup(b.dataset.q);
+    };
+  });
+  var pw = d.paywall || { headline: '进阶路径 + AI 替代率 + 分省热度地图', bullets: [] };
+  var ch = d.chain_hint || {};
+  $('#lock').innerHTML = '<b class="h">' + esc(pw.headline) + '</b>'
+    + '<ul>' + (pw.bullets || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'
+    + '<div class="hintline">当前起点「' + esc(d.subject) + '」' + (ch.label ? ' · 参考链路：' + esc(ch.label) : '')
+    + (ch.hops ? ' · 共 ' + ch.hops + ' 跳' : '') + '（内容已锁定）</div>'
+    + '<div class="note">' + esc(pw.note || '') + '</div>';
+  var ds = d.disclaimers || {};
+  $('#footDisc').innerHTML = esc(ds.ai || '') + '<br>' + esc(ds.path || '') + '<br>' + esc(ds.region || '');
+  $('#rptName').textContent = d.subject + ' 就业地图';
+  $('#dName').textContent = d.subject + ' 就业地图';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function lookup(q) {
+  fetch('/api/lookup', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ q: q })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || !d.ok) { $('#fuzzy').textContent = '没认出这个专业或职业，换个说法试试（如「操机」「会计学」）。'; return; }
+    render(d);
+  }).catch(function () { $('#fuzzy').textContent = '网络异常，请稍后重试。'; });
+}
+
+$('#go').onclick = function () {
+  var q = $('#q').value.trim();
+  if (!q) { $('#fuzzy').textContent = '先输入一个专业名或职业名～'; return; }
+  lookup(q);
 };
-$("#q").addEventListener("keydown", e => { if (e.key === "Enter") $("#go").click(); });
-const setResult = html => { $("#dResult").innerHTML = html; };
+$('#q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#go').click(); });
+
+var setResult = function (html) { $('#dResult').innerHTML = html; };
 function pollOrder(outTradeNo, n) {
   n = n || 0;
-  if (n > 40) { setResult("核验超时，未发货；服务端会继续主动查单，请稍后刷新结果页。"); return; }
-  fetch("/api/order/status?outTradeNo=" + encodeURIComponent(outTradeNo), { cache: "no-store" })
-    .then(r => r.ok ? r.json() : null).then(s => {
-      if (s && s.status === "DELIVERED" && s.downloadUrl) {
-        setResult(`✅ 已解锁 · <a style="color:var(--ok)" href="${s.downloadUrl}">下载就业地图报告</a>`);
+  if (n > 40) { setResult('核验超时，未发货；服务端会继续主动查单，请稍后刷新结果页。'); return; }
+  fetch('/api/order/status?outTradeNo=' + encodeURIComponent(outTradeNo), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      if (s && s.status === 'DELIVERED') {
+        var links = [];
+        if (s.unlockUrl) links.push('<a style="color:var(--ok)" href="' + s.unlockUrl + '">查看已解锁的进阶路径 / AI 替代率 / 分省地图</a>');
+        if (s.downloadUrl) links.push('<a style="color:var(--ok)" href="' + s.downloadUrl + '">下载报告</a>');
+        setResult('✅ 已解锁 · ' + links.join(' ｜ '));
         return;
       }
-      if (s && s.status === "REFUNDED") { setResult("已退款，下载权益已回收。"); return; }
-      if (s && ["CANCELLED", "EXPIRED", "AMOUNT_MISMATCH"].includes(s.status)) {
-        setResult("订单未完成（" + s.status + "），未发货。"); return;
+      if (s && s.status === 'REFUNDED') { setResult('已退款，下载权益已回收。'); return; }
+      if (s && ['CANCELLED', 'EXPIRED', 'AMOUNT_MISMATCH'].indexOf(s.status) >= 0) {
+        setResult('订单未完成（' + s.status + '），未发货。'); return;
       }
-      setTimeout(() => pollOrder(outTradeNo, n + 1), 1500);
-    }).catch(() => setTimeout(() => pollOrder(outTradeNo, n + 1), 1500));
+      setTimeout(function () { pollOrder(outTradeNo, n + 1); }, 1500);
+    }).catch(function () { setTimeout(function () { pollOrder(outTradeNo, n + 1); }, 1500); });
 }
-$("#unlock").onclick = () => {
-  setResult("");
-  $("#mask").classList.add("on");
-  $("#dNote").textContent = PAYMENT_READY ? "价格 ¥9.9，按下确认即创建订单并唤起收银台。" : "收款通道未开放；本页不模拟付款、不生成假报告。";
+
+$('#unlock').onclick = function () {
+  setResult('');
+  $('#mask').classList.add('on');
+  $('#dNote').textContent = PAYMENT_READY
+    ? '价格 ¥' + PRICE.toFixed(2) + '，按下确认即创建订单并唤起收银台。'
+    : '收款通道未开放；本页不模拟付款、不生成假报告。';
 };
-$("#cancel").onclick = () => $("#mask").classList.remove("on");
-$("#confirm").onclick = async () => {
+$('#cancel').onclick = function () { $('#mask').classList.remove('on'); };
+$('#confirm').onclick = function () {
   if (!PAYMENT_READY) {
-    setResult("");
-    $("#dNote").textContent = "未上线：请完成 AI 网页应用收款签约与配置后再体验真实付款。";
+    setResult('');
+    $('#dNote').textContent = '未上线：请完成 AI 网页应用收款签约与配置后再体验真实付款。';
     return;
   }
-  setResult("正在创建订单…");
-  try {
-    const r = await fetch("/api/order/create", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject: current.name })
-    });
-    const o = await r.json();
-    if (r.status === 503 || !o.outTradeNo) {
-      setResult("收款未开放：" + (o.reason || o.error || "下单失败") + "；未发货。");
+  setResult('正在创建订单…');
+  fetch('/api/order/create', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subject: current.name })
+  }).then(function (r) {
+    return r.json().then(function (o) { return { status: r.status, o: o }; });
+  }).then(function (res) {
+    var o = res.o;
+    if (res.status === 503 || !o.outTradeNo) {
+      setResult('收款未开放：' + (o.reason || o.error || '下单失败') + '；未发货。');
       return;
     }
-    // 只把商户侧业务订单号存入本会话，供同步回跳页安全轮询；不信任回跳 URL 参数
-    try { sessionStorage.setItem("pm_out_trade_no", o.outTradeNo); } catch (e) {}
-    // 官方契约：pageExec 返回 POST 表单 HTML，必须渲染到页面并自动提交，禁止当 URL 跳转
+    try { sessionStorage.setItem('pm_out_trade_no', o.outTradeNo); } catch (e) {}
+    if (o.amount) setPrice(o.amount);
     if (o.payParams && o.payParams.paymentHtml && window.AIPAY_CHECKOUT({ outTradeNo: o.outTradeNo, amount: o.amount, payParams: o.payParams })) {
-      setResult("已唤起收银台。同步回跳页只表示流程结束，不作为付款成功或发货依据；发货只认服务端验签通知或主动查单。");
+      setResult('已唤起收银台。同步回跳页只表示流程结束，不作为付款成功或发货依据；发货只认服务端验签通知或主动查单。');
     } else {
-      setResult("下单未返回支付表单，未发货。");
+      setResult('下单未返回支付表单，未发货。');
     }
     pollOrder(o.outTradeNo);
-  } catch (e) { setResult("网络异常，未创建订单、未发货。"); }
+  }).catch(function () { setResult('网络异常，未创建订单、未发货。'); });
 };
-document.querySelectorAll("#intro .ex").forEach(el => {
-  el.onclick = () => {
-    $("#q").value = el.dataset.q;
-    if (!$("#go").disabled) $("#go").click();
+
+document.querySelectorAll('#intro .ex').forEach(function (el) {
+  el.onclick = function () {
+    $('#q').value = el.dataset.q;
+    if (!$('#go').disabled) $('#go').click();
   };
 });
 boot();

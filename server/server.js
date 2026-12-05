@@ -18,6 +18,7 @@ var { createOrderStore } = require('./orders');
 var { createGateway } = require('./gateway_adapter');
 var { buildReport } = require('./report');
 var { renderReportHtml } = require('./report_render');
+var { freeLookup, premiumLookup } = require('./lookup');
 
 var ROOT = path.join(__dirname, '..');
 var PORT = Number(process.env.PORT || 8080);
@@ -41,9 +42,11 @@ var store = createOrderStore({
   reportsDir: path.join(ROOT, 'reports'),
   gateway: gateway,
   deliver: function (ctx) {
+    // 付费内容与报告共用同一份投影：分省热度、链路、AI 暴露度都从这里取
+    var prem = premiumLookup({ graph: GRAPH, majors: MAJORS, occupations: OCCS, subject: ctx.subject });
     var rep = buildReport({
       graph: GRAPH, majors: MAJORS, occupations: OCCS,
-      regionCsv: REGION_CSV, sources: SOURCES,
+      regionCsv: REGION_CSV, sources: SOURCES, provinceData: prem.ok ? prem.provinces : null,
       subject: ctx.subject, orderId: ctx.outTradeNo, paidVerified: true
     });
     var file = path.join(ROOT, 'reports', ctx.outTradeNo + '.html');
@@ -53,9 +56,13 @@ var store = createOrderStore({
 });
 if (gateway) store.setGateway(gateway);
 
+// 静态目录只开放前端资源；/data/ 不再整目录公开（career_graph.json 里有付费内容）
 var STATIC_ROOTS = {
-  '/web/': path.join(ROOT, 'web'),
-  '/data/': path.join(ROOT, 'data')
+  '/web/': path.join(ROOT, 'web')
+};
+// 地图几何是公开地理数据，不含任何付费内容；白名单精确到文件
+var STATIC_DATA = {
+  '/data/china_provinces.json': path.join(ROOT, 'data/china_provinces.json')
 };
 var STATIC_FILES = {
   '/server/graph.js': path.join(ROOT, 'server/graph.js'),
@@ -63,7 +70,9 @@ var STATIC_FILES = {
   '/result': path.join(ROOT, 'web/result.html'), // 订单详情/报告页（只读本会话订单号）
   '/result.html': path.join(ROOT, 'web/result.html'),
   '/product': path.join(ROOT, 'web/product.html'), // 商品页：报告包含什么 + 价格 + 入口
-  '/product.html': path.join(ROOT, 'web/product.html')
+  '/product.html': path.join(ROOT, 'web/product.html'),
+  '/unlock': path.join(ROOT, 'web/unlock.html'), // 付费内容页：仅凭订单号 + token 拉取
+  '/unlock.html': path.join(ROOT, 'web/unlock.html')
 };
 
 function sendJson(res, code, obj) {
@@ -81,6 +90,7 @@ function readBody(req) {
 function serveStatic(req, res, urlPath) {
   var file = null;
   if (STATIC_FILES[urlPath]) file = STATIC_FILES[urlPath];
+  else if (STATIC_DATA[urlPath]) file = STATIC_DATA[urlPath];
   else {
     for (var prefix in STATIC_ROOTS) {
       if (urlPath.indexOf(prefix) === 0) {
@@ -106,13 +116,28 @@ var server = http.createServer(async function (req, res) {
   var u = new URL(req.url, 'http://localhost');
   var p = u.pathname;
   try {
-    if (p === '/api/health') return sendJson(res, 200, { ok: true, version: 'v2.10' });
+    if (p === '/api/health') return sendJson(res, 200, { ok: true, version: 'v2.13' });
     if (p === '/api/config') return sendJson(res, 200, {
       paymentReady: !!gateway, price: store.PRICE,
       configSummary: implRef && implRef.configSummary ? implRef.configSummary() : null,
       note: gateway ? '已注入网关实现且凭据齐全' : '网关实现或凭据未就绪，收款通道关闭（不模拟付款）'
     });
-    if (p === '/api/graph') return sendJson(res, 200, GRAPH);
+    // 免费层：只下发「相近职业 / 对口岗位」，不含链路、AI 暴露度、分省数据
+    if (p === '/api/lookup' && req.method === 'POST') {
+      var lb = await readBody(req);
+      var ld = {}; try { ld = JSON.parse(lb || '{}'); } catch (e) {}
+      var lr = freeLookup({ graph: GRAPH, majors: MAJORS, occupations: OCCS, subject: ld.q, price: store.PRICE });
+      return sendJson(res, lr.ok ? 200 : 400, lr);
+    }
+    // 付费层：订单 DELIVERED + token 校验通过才下发链路 / AI / 分省地图
+    if (p === '/api/unlock' && req.method === 'GET') {
+      var ent = store.getEntitlement(u.searchParams.get('outTradeNo'), u.searchParams.get('token'));
+      if (!ent) return sendJson(res, 403, { error: 'FORBIDDEN' });
+      var pm = premiumLookup({ graph: GRAPH, majors: MAJORS, occupations: OCCS, subject: ent.subject });
+      if (!pm.ok) return sendJson(res, 400, { error: pm.error });
+      pm.order = ent;
+      return sendJson(res, 200, pm);
+    }
 
     if (p === '/api/order/create' && req.method === 'POST') {
       if (!gateway) return sendJson(res, 503, { error: 'NOT_CONFIGURED', reason: '网关实现未注入' });

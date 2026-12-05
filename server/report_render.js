@@ -47,6 +47,19 @@ function renderReportHtml(rep) {
       + '<p class="dim">' + esc(b.口径) + ' ｜ ' + esc(b.disclaimer) + '</p>';
   }
 
+  // b-2) 分省岗位热度（图谱标注口径）：与统计口径分开展示，绝不混用
+  var mapHtml = '';
+  if (b.map && b.map.available) {
+    var top = b.map.items.slice(0, 31);
+    mapHtml = '<h3 class="sub">b-2) 分省岗位热度（图谱标注口径，非在招岗位数）</h3>'
+      + '<table><tr><th>省份</th><th>相关岗位数（图谱口径）</th><th>热度指数（0–100）</th></tr>'
+      + top.map(function (p) {
+        return '<tr><td>' + esc(p.name) + '</td><td>' + esc(String(p.jobs)) + '</td><td>' + esc(String(p.heat)) + '</td></tr>';
+      }).join('') + '</table>'
+      + '<p class="dim">在招岗位数：未接入（本图只反映岗位节点的地域标注分布，不代表各地在招岗位数量）。</p>'
+      + '<p class="dim">' + esc(b.map.note) + ' ｜ 来源：' + esc(b.map.source) + '</p>';
+  }
+
   // c) 职业进阶地图
   var cHtml = c.chain
     ? '<h4>' + esc(c.chain.label) + '</h4>'
@@ -93,7 +106,7 @@ function renderReportHtml(rep) {
     + '<h1>《' + esc(rep.subject) + '》就业地图</h1>'
     + '<p class="dim">订单 ' + esc(rep.order_id) + ' ｜ 入口 ' + esc(rep.entry_kind) + ' ｜ 付款核验通过后即时生成</p>'
     + '<h2>a) 匹配结果清单</h2>' + aHtml + '<p class="dim">' + esc(a.source_note) + ' ｜ ' + esc(a.口径) + '</p>'
-    + '<h2>b) 中国分地区相关企业数量</h2>' + bHtml
+    + '<h2>b) 中国分地区相关企业数量</h2>' + bHtml + mapHtml
     + '<h2>c) 职业进阶地图</h2>' + cHtml
     + '<h2>d) AI 暴露指数 / 自动化概率</h2>' + dHtml
     + '<h2>e) 3 条决策建议</h2>' + eHtml

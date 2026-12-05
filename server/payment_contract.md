@@ -43,7 +43,7 @@ CREATED → PENDING → VERIFIED → DELIVERED → REFUNDED
 - **交付后锁定**：状态已是 `DELIVERED` 或 `REFUNDED` 时，非退款通知一律记 `IGNORED_AFTER_DELIVERY` 并返回原交付结果，**不得**因金额异常 / 取消通知回收已交付权益；只有退款通知能进回收分支。
 - **主动查单兜底**：`/api/order/reconcile` 由 `/return`、`/result` 页面在轮询 N 次仍未决时自动调用（每单最多 4 次），也可由用户点「重新查单核验」手动触发；服务端 3 秒限流防刷。
 
-## 实现状态（v2.8 · 支付宝沙箱真实付款/退款跑通 + 本地 UI 全链路实测）
+## 实现状态（v2.13 · 价格 0.49 + 免费/付费服务端分层 + 分省地图）
 
 **官方验收结论**：`AI 网页应用收款代码开发校验：部分通过`（`blockingDefectState=NONE`）。无代码/安全阻断缺口。**沙箱 `CREATE_PENDING` 已于 v2.8 消除**（`sandbox ensure` 真实创建沙箱应用，沙箱收银台 2 笔真实扣款成功、1 笔全额退款、权益按预期回收）；**签约仍因缺公网 HTTPS 站点截图而阻塞**（MCC 已定 `A0003_B0112`）。不宣称生产就绪。
 
@@ -51,7 +51,14 @@ CREATED → PENDING → VERIFIED → DELIVERED → REFUNDED
 - `queryOrder` 响应映射抽为 `mapQueryResponse()`，camelCase / snake_case 双形状兼容（`alipay-sdk@3.x` 的 `exec` 返回 camelCase：`outTradeNo` / `totalAmount` / `tradeStatus`）；导出 `__mapQueryResponse`、`__normalizeAmountText` 供离线断言。
 - `reconcile()` 去掉「已交付即短路」：已交付订单照常查单，`TRADE_CLOSED` ⇒ `revoke()` 回收权益并删除报告文件；`DUPLICATE` 仅在仍有效时返回。
 - 沙箱无正式 sellerId 时，`sellerId` 回退 `sandboxAccounts.partner.userId`。
-- 自测 **16/16**。
+- 自测 **20/20**（v2.13 新增免费层投影、付费鉴权、报告附分省热度三条）。
+
+**v2.13 增补**：
+- 价格 `PRICE = 0.49`；金额由 `/api/config` 下发，前端不写死。
+- `POST /api/lookup` 只返回免费投影（无 `chain` / `ai` / `provinces`）；`GET /api/unlock` 需订单 `DELIVERED` 且 token 严格匹配，否则 403；`getEntitlement()` 是唯一出口。
+- 删除 `GET /api/graph`；`/data/` 只白名单 `china_provinces.json`，`career_graph.json` 返回 404。
+- `server/geo.js` 提供图谱标注口径的 34 省热度；报告新增 `b-2)` 分省热度表。
+- `/return` 在会话无单号时允许用回跳地址 `out_trade_no` **仅作查询**。
 
 **v2.7 增补**：
 - 交付后权益锁定（不再被异常通知回收）；`PENDING_UNCERTAIN` 未决态 + 查单限流/强制重查；`/return`、`/result` 自动查单与手动重查。
@@ -59,7 +66,7 @@ CREATED → PENDING → VERIFIED → DELIVERED → REFUNDED
 - 新增 `scripts/preflight.js` 上线自检与 `Dockerfile` / `deploy/` 部署产物。
 
 **v2.6 增补**：
-- 订单与通知事件改为文件持久化（`runtime/orders.json`，0600、原子写、已 gitignore），服务重启不丢单；`npm run selftest` 当时 12/12 通过（v2.8 已扩到 16/16），官方 `project-check` 真实通过。
+- 订单与通知事件改为文件持久化（`runtime/orders.json`，0600、原子写、已 gitignore），服务重启不丢单；`npm run selftest` 当时 12/12 通过（v2.8 已扩到 17/17），官方 `project-check` 真实通过。
 - 退款 / 退款查询补齐必填 `out_request_no`，区分 `fund_change=Y` 与需用同一编号查退款查询；退款后重复回调 / 主动查单不得复活权益。
 - 配置加载边界支持项目根 `.alipay-sandbox.json`（`appIds[0]` → `appId` / `alipayPublicKey` / `appPrivatePkcsKey`，Node.js 仅 PKCS#1），环境变量整组优先；`.env.example` 已统一为主入口变量集。
 
@@ -67,11 +74,11 @@ CREATED → PENDING → VERIFIED → DELIVERED → REFUNDED
 - ✅ 业务层：`orders.js`（状态机 / 验签后五项核对 / 主动查单 / 幂等 / 退款回收 / 下载鉴权 / 脱敏日志）、`report_render.js`（5 板块落盘）、`server.js`（HTTP API）、前端「已解锁 / 已退款」轮询。
 - ✅ **官方网关实现已落地**：`server/alipay_gateway_impl.js`（`alipay.trade.page.pay` 下单、通知验签与五项核对、`alipay.trade.query` 主动查单、关闭/退款/退款查询、退款通知）。凭据全走环境变量，仓库无明文密钥。
 - ✅ 已按项目实际 `alipay-sdk@3.6.2` 的真实 API 落地：`checkNotifySign`、`pageExec(method, params)`（`params.method='POST'`）、`exec()` Promise；未手写 RSA 验签。
-- ✅ `gateway_adapter.js` 定义 4 个契约方法；`mock_gateway.js` + `selftest.js` 完成 **16/16** 条 MOCK 逻辑自测（非真实订单、不冒充赛事自测）；另有真实沙箱付款/退款端到端实测记录见 `专业就业地图_完整交付报告.md` v2.8。
-- ✅ 同步回跳 `GET /return`：中性状态页，只用会话内商户单号轮询，不信任 URL 参数、不作发货依据；自动查单 + 手动重查。
+- ✅ `gateway_adapter.js` 定义 4 个契约方法；`mock_gateway.js` + `selftest.js` 完成 **20/20** 条 MOCK 逻辑自测（非真实订单、不冒充赛事自测）；另有真实沙箱付款/退款端到端实测记录见 `专业就业地图_完整交付报告.md` v2.8。
+- ✅ 同步回跳 `GET /return`：中性状态页；优先用会话内单号轮询，会话丢失时允许用回跳地址 `out_trade_no` 仅作查询（`sign`/`trade_status`/`total_amount` 不采信），不作发货依据；自动查单 + 手动重查。
 - ✅ `/result`：订单详情与下载（只读会话内单号），四态渲染已实测。
 - ✅ 沙箱凭据已由 `sandbox ensure` 落盘到项目根 `.alipay-sandbox.json`（已 gitignore，仓库无明文）。
 - ⬜ 线上凭据、`PUBLIC_BASE_URL`、`ALIPAY_NOTIFY_URL`、公网部署：由人类经环境变量注入。
 - ⬜ 商家签约、应用公钥、安全审核：见 `docs/支付开通引导.md`，Agent 不代办。
 - ⬜ `reports/`：无真实付款，运行时目录为空，不伪造报告。
-- ⬜ 真实 ¥9.9 自测与首笔真实有效付费：禁止自买自卖、禁止刷单刷量。
+- ⬜ 真实 ¥0.49 自测与首笔真实有效付费：禁止自买自卖、禁止刷单刷量。

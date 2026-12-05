@@ -64,7 +64,10 @@ function buildReport(ctx) {
   // 板块 b) 分地区相关企业数量
   var b = G.renderRegionBlock(parseCsv(ctx.regionCsv));
   b.title = 'b) 中国分地区相关企业数量（省 / 直辖市粒度）';
-  if (!b.available) degraded.push('分地区真实统计数字待补录，板块已降级');
+  // 统计口径未接入时，追加「图谱标注口径」的分省岗位热度（非统计数字，单独标注）
+  b.map = ctx.provinceData || null;
+  if (!b.available) degraded.push('分地区真实统计数字待补录，统计口径板块已降级（另附图谱标注口径分省热度）');
+  if (b.map && b.map.available) b.map_note = b.map.note;
 
   // 板块 c) 职业进阶地图
   var chain = null;
